@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --canvas: #f4f4f5;
+  --surface: #ffffff;
+  --ink: #0a0a0a;
+  --muted: #525252;
+  --border-color: rgba(0, 0, 0, 0.1);
+  --border-color-soft: rgba(0, 0, 0, 0.06);
+  --brand-50: #f5f5f5;
+  --brand-100: #e5e5e5;
+  --brand-200: #d4d4d4;
+  --brand-400: #737373;
+  --brand-500: #171717;
+  --brand-600: #0a0a0a;
+  --brand-700: #000000;
+  --receipt-bg: #ffffff;
+  --receipt-notch: #f4f4f5;
+}
+
+.dark {
+  --canvas: #0a0a0a;
+  --surface: #171717;
+  --ink: #fafafa;
+  --muted: #a3a3a3;
+  --border-color: rgba(255, 255, 255, 0.12);
+  --border-color-soft: rgba(255, 255, 255, 0.07);
+  --brand-50: #262626;
+  --brand-100: #2a2a2a;
+  --brand-200: #404040;
+  --brand-400: #a3a3a3;
+  --brand-500: #e5e5e5;
+  --brand-600: #f5f5f5;
+  --brand-700: #ffffff;
+  --receipt-bg: #171717;
+  --receipt-notch: #0a0a0a;
+}
+
+body {
+  @apply bg-canvas text-ink antialiased;
+}
+
+* {
+  scrollbar-width: thin;
+}
+
+html {
+  overflow-x: hidden;
+}
+
+.card {
+  @apply rounded-lg border border-border bg-surface shadow-sm;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50;
+}
+
+.btn-primary {
+  @apply btn bg-ink text-canvas hover:opacity-90;
+}
+
+.btn-accent {
+  @apply btn bg-brand-500 text-canvas hover:bg-brand-600;
+}
+
+.dark .btn-accent {
+  @apply text-ink;
+}
+
+.btn-outline {
+  @apply btn border border-border bg-surface hover:bg-canvas;
+}
+
+.btn-danger {
+  @apply btn bg-neutral-800 text-white hover:bg-black;
+}
+
+.dark .btn-danger {
+  @apply bg-neutral-200 text-black hover:bg-surface;
+}
+
+.input {
+  @apply w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-transparent focus:ring-2 focus:ring-brand-400;
+}
+
+.label {
+  @apply mb-1 block text-xs font-medium text-muted;
+}
+
+.table-shell {
+  @apply w-full min-w-[640px] text-sm;
+}
+
+.table-shell th {
+  @apply border-b border-border px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted;
+}
+
+.table-shell td {
+  @apply border-b border-border-soft px-4 py-3;
+}
+
+.badge {
+  @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+}
+
+.pos-receipt {
+  border-radius: 0;
+  background: var(--receipt-bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.pos-receipt-edge {
+  height: 10px;
+  pointer-events: none;
+}
+
+.pos-receipt-edge-top {
+  background: radial-gradient(circle at 50% 0, var(--receipt-notch) 6px, transparent 6.5px);
+  background-size: 12px 10px;
+  background-repeat: repeat-x;
+  background-position: center top;
+}
+
+.pos-receipt-edge-bottom {
+  background: radial-gradient(circle at 50% 100%, var(--receipt-notch) 6px, transparent 6.5px);
+  background-size: 12px 10px;
+  background-repeat: repeat-x;
+  background-position: center bottom;
+}

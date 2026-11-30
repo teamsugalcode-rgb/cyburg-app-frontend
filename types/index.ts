@@ -1,0 +1,270 @@
+export interface ProductUnit {
+  id: string;
+  productId: string;
+  unitName: string;
+  isBase: boolean;
+}
+
+export interface ProductUnitConversion {
+  id: string;
+  productId: string;
+  fromUnitId: string;
+  toUnitId: string;
+  multiplier: string;
+  fromUnit?: ProductUnit;
+  toUnit?: ProductUnit;
+}
+
+export interface NamedCatalog {
+  id: string;
+  name: string;
+  description?: string | null;
+  isActive: boolean;
+}
+
+export interface ProductSerial {
+  id: string;
+  productId: string;
+  serialNumber: string;
+  status: 'IN_STOCK' | 'SOLD';
+  saleItemId?: string | null;
+  notes?: string | null;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  barcode?: string | null;
+  name: string;
+  description?: string | null;
+  model?: string | null;
+  categoryId?: string | null;
+  brandId?: string | null;
+  trackSerials: boolean;
+  category?: NamedCatalog | null;
+  brand?: NamedCatalog | null;
+  baseUnitId?: string | null;
+  baseUnit?: ProductUnit | null;
+  units?: ProductUnit[];
+  conversions?: ProductUnitConversion[];
+  serials?: ProductSerial[];
+  costPrice: string;
+  sellingPrice: string;
+  minimumStock: string;
+  isActive: boolean;
+  stock?: { baseOnHand: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  contactPerson?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  isActive: boolean;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  contactPerson?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  isActive: boolean;
+}
+
+export interface StockMovement {
+  id: string;
+  productId: string;
+  movementType: 'PURCHASE' | 'SALE' | 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'RETURN_IN' | 'RETURN_OUT';
+  referenceType?: string | null;
+  referenceId?: string | null;
+  quantity: string;
+  unitId: string;
+  baseQuantity: string;
+  cost?: string | null;
+  remarks?: string | null;
+  createdAt: string;
+  product?: Product;
+  unit?: ProductUnit;
+  createdBy?: { fullName: string } | null;
+}
+
+export interface PurchaseOrderItem {
+  id: string;
+  productId: string;
+  unitId: string;
+  quantity: string;
+  unitCost: string;
+  lineTotal: string;
+  product?: Product;
+  unit?: ProductUnit;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  status: 'DRAFT' | 'RECEIVED' | 'CANCELLED';
+  totalAmount: string;
+  remarks?: string | null;
+  createdAt: string;
+  receivedAt?: string | null;
+  supplier?: Supplier;
+  createdBy?: { fullName: string } | null;
+  items: PurchaseOrderItem[];
+}
+
+export interface SaleItem {
+  id: string;
+  productId: string;
+  unitId: string;
+  quantity: string;
+  unitPrice: string;
+  lineTotal: string;
+  product?: Product;
+  unit?: ProductUnit;
+  serials?: ProductSerial[];
+}
+
+export interface Sale {
+  id: string;
+  saleNumber: string;
+  customerId?: string | null;
+  customerName?: string | null;
+  quotationId?: string | null;
+  status: 'COMPLETED' | 'CANCELLED';
+  totalAmount: string;
+  remarks?: string | null;
+  createdAt: string;
+  createdBy?: { fullName: string } | null;
+  customer?: Customer | null;
+  items: SaleItem[];
+}
+
+export interface QuotationItem {
+  id: string;
+  productId: string;
+  unitId: string;
+  quantity: string;
+  unitPrice: string;
+  lineTotal: string;
+  product?: Product;
+  unit?: ProductUnit;
+}
+
+export interface Quotation {
+  id: string;
+  quoteNumber: string;
+  customerId: string;
+  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'CONVERTED' | 'CANCELLED';
+  validUntil?: string | null;
+  totalAmount: string;
+  remarks?: string | null;
+  createdAt: string;
+  customer?: Customer;
+  createdBy?: { fullName: string } | null;
+  sale?: { id: string; saleNumber: string } | null;
+  items: QuotationItem[];
+}
+
+export interface LowStockAlert {
+  productId: string;
+  name: string;
+  sku: string;
+  onHand: string;
+  minimumStock: string;
+  baseUnitName?: string | null;
+}
+
+export type ExpenseCategory =
+  | 'RENT'
+  | 'UTILITIES'
+  | 'SALARIES'
+  | 'TRANSPORT'
+  | 'OFFICE'
+  | 'SUPPLIES'
+  | 'MAINTENANCE'
+  | 'MISC';
+
+export type ExpensePaymentMethod = 'CASH' | 'BANK' | 'GCASH' | 'CARD' | 'OTHER';
+
+export interface Expense {
+  id: string;
+  expenseNumber: string;
+  expenseDate: string;
+  category: ExpenseCategory;
+  amount: string;
+  paymentMethod: ExpensePaymentMethod;
+  description?: string | null;
+  reference?: string | null;
+  remarks?: string | null;
+  status: 'RECORDED' | 'VOIDED';
+  createdAt: string;
+  createdBy?: { fullName: string } | null;
+}
+
+export interface DashboardSummary {
+  totalProducts: number;
+  currentStockValue: number;
+  lowStockCount: number;
+  lowStockProducts: Array<{
+    productId: string;
+    name: string;
+    sku: string;
+    onHand: string;
+    minimumStock: string;
+  }>;
+  productsRemainingStock?: Array<{
+    productId: string;
+    name: string;
+    sku: string;
+    onHand: string;
+    minimumStock: string;
+    baseUnitName: string | null;
+    isLowStock: boolean;
+  }>;
+  recentStockMovements: StockMovement[];
+  recentPurchases: PurchaseOrder[];
+  recentSales: Sale[];
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description?: string | null;
+  // Returned by GET /roles (backend includes rolePermissions with `permission`)
+  rolePermissions?: Array<{
+    id: string;
+    roleId: string;
+    permissionId: string;
+    permission?: Permission;
+  }>;
+}
+
+export interface Permission {
+  id: string;
+  code: string;
+  description?: string | null;
+}
+
+export interface RolePermission {
+  id: string;
+  roleId: string;
+  permissionId: string;
+  permission?: Permission;
+}
+
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  fullName: string;
+  isActive: boolean;
+  userRoles?: Array<{ role: Role }>;
+}
