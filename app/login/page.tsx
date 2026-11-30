@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { authApi } from '@/lib/resources';
 import { useAuthStore } from '@/store/auth-store';
-import { useServerWaking } from '@/hooks/use-server-waking';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { AxiosError } from 'axios';
 
@@ -18,7 +17,6 @@ export default function LoginPage() {
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const waking = useServerWaking();
 
   useEffect(() => {
     if (hasHydrated && accessToken) {
@@ -91,11 +89,7 @@ export default function LoginPage() {
             />
           </div>
           <button type="submit" disabled={loading} className="btn-accent w-full mt-2">
-            {loading && waking
-              ? 'Waking up the server…'
-              : loading
-                ? 'Signing in…'
-                : 'Sign in'}
+            {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
 

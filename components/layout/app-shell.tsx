@@ -233,7 +233,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="truncate text-sm font-semibold text-ink">CYBURG</div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <LowStockBell />
               <ThemeToggle />
               <div className="relative" ref={userMenuRef}>
@@ -241,13 +241,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 aria-haspopup="menu"
                 aria-expanded={userMenuOpen}
+                aria-label="Account menu"
                 onClick={() => setUserMenuOpen((open) => !open)}
                 className={cn(
-                  'flex min-w-0 max-w-[11rem] items-center gap-2 rounded-md px-2.5 py-1.5 text-right transition-colors sm:max-w-[16rem]',
+                  'flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1.5 text-right transition-colors sm:max-w-[16rem] sm:gap-2 sm:px-2.5',
                   userMenuOpen ? 'bg-brand-50' : 'hover:bg-brand-50',
                 )}
               >
-                <div className="min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold uppercase text-brand-600 sm:hidden">
+                  {user?.fullName?.trim().charAt(0) || 'U'}
+                </span>
+                <div className="hidden min-w-0 sm:block">
                   <div className="truncate text-sm font-medium text-ink">{user?.fullName}</div>
                   <div className="truncate text-xs text-muted">{user?.roles?.join(', ') || 'User'}</div>
                 </div>
@@ -260,8 +264,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 z-40 mt-1.5 w-48 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg"
+                  className="absolute right-0 z-40 mt-1.5 w-56 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg"
                 >
+                  <div className="border-b border-border px-3 pb-2 pt-1 sm:hidden">
+                    <div className="truncate text-sm font-medium text-ink">{user?.fullName}</div>
+                    <div className="truncate text-xs text-muted">{user?.roles?.join(', ') || 'User'}</div>
+                  </div>
                   <button
                     type="button"
                     role="menuitem"

@@ -22,18 +22,18 @@ function StatCard({
   tone?: 'default' | 'warning';
 }) {
   return (
-    <div className="card p-5">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-medium text-muted uppercase tracking-wide">{label}</span>
+    <div className="card min-w-0 p-4 sm:p-5">
+      <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3">
+        <span className="text-[11px] font-medium uppercase leading-tight tracking-wide text-muted sm:text-xs">{label}</span>
         <div
-          className={`h-8 w-8 rounded-md flex items-center justify-center ${
+          className={`h-7 w-7 shrink-0 rounded-md flex items-center justify-center sm:h-8 sm:w-8 ${
             tone === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-brand-50 text-brand-600'
           }`}
         >
           <Icon size={16} />
         </div>
       </div>
-      <div className="text-2xl font-semibold text-ink">{value}</div>
+      <div className="truncate text-lg font-semibold text-ink sm:text-2xl" title={value}>{value}</div>
     </div>
   );
 }
@@ -76,12 +76,12 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Dashboard</h1>
-          <p className="text-sm text-muted mt-1">Overview of inventory, purchasing, and sales activity.</p>
+      <div className="mb-5 flex items-start justify-between gap-3 sm:mb-6">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold text-ink sm:text-xl">Dashboard</h1>
+          <p className="mt-1 text-xs text-muted sm:text-sm">Overview of inventory, purchasing, and sales activity.</p>
         </div>
-        <Link href="/pos" className="btn-accent w-full sm:w-auto">
+        <Link href="/pos" className="btn-accent shrink-0">
           <Store size={16} />
           POS
         </Link>
@@ -91,7 +91,7 @@ export default function DashboardPage() {
         <LoadingPanel />
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 lg:grid-cols-4">
             <StatCard label="Total Products" value={formatNumber(data.totalProducts, 0)} icon={PackageSearch} />
             <StatCard label="Current Stock Value" value={formatCurrency(data.currentStockValue)} icon={TrendingUp} />
             <StatCard
@@ -103,13 +103,42 @@ export default function DashboardPage() {
             <StatCard label="Recent Movements" value={formatNumber(data.recentStockMovements.length, 0)} icon={Boxes} />
           </div>
 
-          <div className="card overflow-x-auto mb-6">
-            <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
-              <h2 className="text-sm font-semibold">Products — Remaining Stock</h2>
-              <Link href="/inventory/products" className="text-xs font-medium text-brand-600 hover:text-brand-700">
+          <div className="card mb-6">
+            <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
+              <h2 className="min-w-0 truncate text-sm font-semibold">Products — Remaining Stock</h2>
+              <Link href="/inventory/products" className="shrink-0 text-xs font-medium text-brand-600 hover:text-brand-700">
                 View all
               </Link>
             </div>
+
+            {/* Mobile: stacked list */}
+            <ul className="divide-y divide-border-soft border-t border-border sm:hidden">
+              {productsRemainingStock.length === 0 ? (
+                <li className="py-8 text-center text-sm text-muted">No products found.</li>
+              ) : (
+                productsRemainingStock.map((p) => (
+                  <li key={p.productId} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-ink">{p.name}</div>
+                      <div className="truncate font-mono text-xs text-muted">{p.sku}</div>
+                      <div className="mt-1 text-xs text-muted">
+                        {formatNumber(p.onHand)} {p.baseUnitName || ''} · min {formatNumber(p.minimumStock)}
+                      </div>
+                    </div>
+                    <span
+                      className={`badge shrink-0 ${
+                        p.isLowStock ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {p.isLowStock ? 'Low stock' : 'OK'}
+                    </span>
+                  </li>
+                ))
+              )}
+            </ul>
+
+            {/* Tablet & desktop: table */}
+            <div className="hidden overflow-x-auto sm:block">
             <table className="table-shell">
               <thead>
                 <tr>
@@ -150,6 +179,7 @@ export default function DashboardPage() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
@@ -209,12 +239,12 @@ export default function DashboardPage() {
               ) : (
                 <ul className="space-y-2.5">
                   {data.recentPurchases.slice(0, 6).map((po) => (
-                    <li key={po.id} className="flex items-center justify-between text-sm">
-                      <div>
+                    <li key={po.id} className="flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
                         <div className="font-medium text-ink">{po.poNumber}</div>
-                        <div className="text-xs text-muted">{po.supplier?.name}</div>
+                        <div className="truncate text-xs text-muted">{po.supplier?.name}</div>
                       </div>
-                      <span className="text-muted">{formatCurrency(po.totalAmount)}</span>
+                      <span className="shrink-0 text-muted">{formatCurrency(po.totalAmount)}</span>
                     </li>
                   ))}
                 </ul>
@@ -228,12 +258,12 @@ export default function DashboardPage() {
               ) : (
                 <ul className="space-y-2.5">
                   {data.recentSales.slice(0, 6).map((s) => (
-                    <li key={s.id} className="flex items-center justify-between text-sm">
-                      <div>
+                    <li key={s.id} className="flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
                         <div className="font-medium text-ink">{s.saleNumber}</div>
-                        <div className="text-xs text-muted">{s.customerName || 'Walk-in'}</div>
+                        <div className="truncate text-xs text-muted">{s.customerName || 'Walk-in'}</div>
                       </div>
-                      <span className="text-muted">{formatCurrency(s.totalAmount)}</span>
+                      <span className="shrink-0 text-muted">{formatCurrency(s.totalAmount)}</span>
                     </li>
                   ))}
                 </ul>
