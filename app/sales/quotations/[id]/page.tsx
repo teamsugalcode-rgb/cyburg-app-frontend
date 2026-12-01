@@ -10,6 +10,8 @@ import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { productsApi, quotationsApi } from '@/lib/resources';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportQuotationPdf } from '@/lib/pdf-documents';
 
 const STATUS_COLORS: Record<string, string> = {
   DRAFT: 'bg-brand-50 text-muted',
@@ -116,8 +118,10 @@ export default function QuotationDetailPage() {
             {quote.validUntil ? ` · Valid until ${formatDate(quote.validUntil)}` : ''}
           </p>
         </div>
-        {canAct && (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
+          <PdfButton onExport={() => exportQuotationPdf(quote)} label="Download PDF" />
+          {canAct && (
+            <>
             {quote.status === 'DRAFT' && (
               <button className="btn-outline" onClick={() => statusMutation.mutate('SENT')}>
                 Mark sent
@@ -134,8 +138,9 @@ export default function QuotationDetailPage() {
             <button className="btn-outline text-red-600" onClick={() => cancelMutation.mutate()}>
               <XCircle size={15} /> Cancel
             </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       {quote.status === 'CONVERTED' && quote.sale && (

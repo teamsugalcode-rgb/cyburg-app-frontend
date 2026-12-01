@@ -2,13 +2,15 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, XCircle } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, PackageCheck, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { useRequireAuth } from '@/hooks/use-require-auth';
-import { salesApi } from '@/lib/resources';
-import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+import { deliveryReceiptsApi, salesApi } from '@/lib/resources';
+import { DR_STATUS_COLORS, formatCurrency, formatDate, formatDateOnly, formatNumber } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth-store';
 
 const STATUS_COLORS: Record<string, string> = {
   COMPLETED: 'bg-emerald-100 text-emerald-700',
@@ -27,6 +29,20 @@ export default function SaleDetailPage() {
     queryFn: () => salesApi.get(saleId),
     enabled: ready && !!saleId,
   });
+
+  const canDeliver = useAuthStore((s) => s.hasPermission('sales.manage'));
+  const { data: deliverable } = useQuery({
+    queryKey: ['deliverable', saleId],
+    queryFn: () => deliveryReceiptsApi.deliverable(saleId),
+    enabled: ready && !!saleId && canDeliver,
+  });
+  const { data: deliveries } = useQuery({
+    queryKey: ['delivery-receipts', { saleId }],
+    queryFn: () => deliveryReceiptsApi.list(saleId),
+    enabled: ready && !!saleId && canDeliver,
+  });
+  const deliveredBySaleItem = new Map(deliverable?.items.map((i) => [i.saleItemId, i]) ?? []);
+  const hasRemaining = deliverable?.items.some((i) => i.remaining > 0);
 
   const cancelMutation = useMutation({
     mutationFn: () => salesApi.cancel(saleId),
@@ -80,6 +96,12 @@ export default function SaleDetailPage() {
           </p>
         </div>
         {sale.status === 'COMPLETED' && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+          {canDeliver && hasRemaining && (
+            <Link href={`/deliveries/new?saleId=${sale.id}`} className="btn-accent w-full sm:w-auto">
+              <PackageCheck size={15} /> Create Delivery Receipt
+            </Link>
+          )}
           <button
             onClick={() => cancelMutation.mutate()}
             disabled={cancelMutation.isPending}
@@ -87,6 +109,7 @@ export default function SaleDetailPage() {
           >
             <XCircle size={15} /> Cancel Sale
           </button>
+          </div>
         )}
       </div>
 
@@ -115,6 +138,7 @@ export default function SaleDetailPage() {
               <th>Product</th>
               <th>Unit</th>
               <th className="text-right">Qty</th>
+              {deliverable && <th className="text-right">Delivered</th>}
               <th className="text-right">Unit Price</th>
               <th className="text-right">Line Total</th>
             </tr>
@@ -133,6 +157,11 @@ export default function SaleDetailPage() {
                 </td>
                 <td className="text-muted">{item.unit?.unitName || '—'}</td>
                 <td className="text-right text-muted">{formatNumber(item.quantity)}</td>
+                {deliverable && (
+                  <td className="text-right text-muted">
+                    {formatNumber(deliveredBySaleItem.get(item.id)?.delivered ?? 0)}
+                  </td>
+                )}
                 <td className="text-right text-muted">{formatCurrency(item.unitPrice)}</td>
                 <td className="text-right font-medium">{formatCurrency(item.lineTotal)}</td>
               </tr>
@@ -140,7 +169,7 @@ export default function SaleDetailPage() {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={4} className="text-right font-semibold text-sm pt-3 pb-4 px-4">
+              <td colSpan={deliverable ? 5 : 4} className="text-right font-semibold text-sm pt-3 pb-4 px-4">
                 Total
               </td>
               <td className="text-right font-semibold text-sm pt-3 pb-4 px-4">
@@ -150,6 +179,38 @@ export default function SaleDetailPage() {
           </tfoot>
         </table>
       </div>
+
+      {deliveries && deliveries.length > 0 && (
+        <div className="card mt-6 overflow-x-auto">
+          <div className="px-5 pb-3 pt-5">
+            <h2 className="text-sm font-semibold">Delivery Receipts</h2>
+          </div>
+          <table className="table-shell">
+            <thead>
+              <tr>
+                <th>DR No.</th>
+                <th>Delivery Date</th>
+                <th className="text-right">Items</th>
+                <th className="text-right">Total Qty</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deliveries.map((dr) => (
+                <tr key={dr.id} className="cursor-pointer hover:bg-brand-50" onClick={() => router.push(`/deliveries/${dr.id}`)}>
+                  <td className="font-medium">{dr.drNumber}</td>
+                  <td className="text-xs text-muted">{formatDateOnly(dr.deliveryDate)}</td>
+                  <td className="text-right text-muted">{dr.items.length}</td>
+                  <td className="text-right text-muted">{formatNumber(dr.items.reduce((s, i) => s + Number(i.quantity), 0))}</td>
+                  <td>
+                    <span className={`badge ${DR_STATUS_COLORS[dr.status]}`}>{dr.status}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </AppShell>
   );
 }

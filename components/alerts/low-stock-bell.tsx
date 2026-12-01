@@ -36,17 +36,17 @@ export function LowStockBell() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Low stock alerts"
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-ink shadow-sm hover:bg-canvas"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-ink hover:bg-canvas"
       >
-        <Bell size={16} />
+        <Bell size={17} strokeWidth={1.75} />
         {alerts.length > 0 && (
-          <span className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-full bg-ink px-1 text-center text-[10px] font-semibold leading-4 text-canvas dark:bg-white dark:text-black">
+          <span className="absolute -right-1 -top-1 min-w-[1.1rem] rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-accent-ink">
             {alerts.length > 99 ? '99+' : alerts.length}
           </span>
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-1.5 w-80 overflow-hidden rounded-md border border-border bg-surface shadow-lg">
+        <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
           <div className="border-b border-border px-3 py-2 text-sm font-semibold">Low stock</div>
           {alerts.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted">All products are above minimum stock.</p>

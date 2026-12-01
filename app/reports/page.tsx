@@ -1,58 +1,437 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
+import { PdfButton } from '@/components/ui/pdf-button';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { reportsApi } from '@/lib/resources';
+import { exportReportPdf, fileStamp, pdfDate, pdfMoney, pdfNumber, type PdfTableSection } from '@/lib/pdf';
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+import type { CustomersReport, ProductsReport } from '@/types';
 
-const TABS = [
+type TabKey = 'products' | 'customers' | 'stock-valuation' | 'sales' | 'purchases' | 'expenses';
+type Range = { from?: string; to?: string };
+
+const TABS: Array<{ key: TabKey; label: string; dated?: boolean }> = [
+  { key: 'products', label: 'Products' },
+  { key: 'customers', label: 'Customers' },
   { key: 'stock-valuation', label: 'Stock Valuation' },
-  { key: 'sales', label: 'Sales' },
-  { key: 'purchases', label: 'Purchases' },
-  { key: 'expenses', label: 'Expenses' },
-] as const;
+  { key: 'sales', label: 'Sales', dated: true },
+  { key: 'purchases', label: 'Purchases', dated: true },
+  { key: 'expenses', label: 'Expenses', dated: true },
+];
+
+const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
+  RENT: 'Rent',
+  UTILITIES: 'Utilities',
+  SALARIES: 'Salaries',
+  TRANSPORT: 'Transport',
+  OFFICE: 'Office',
+  SUPPLIES: 'Supplies',
+  MAINTENANCE: 'Maintenance',
+  MISC: 'Misc',
+};
+
+/** End-of-day so a "to" date includes the whole day. */
+const toEnd = (to?: string) => (to ? `${to}T23:59:59.999` : undefined);
+
+// ---------- report definitions: query + PDF section ----------
+
+function reportQuery(key: TabKey, range: Range) {
+  switch (key) {
+    case 'products':
+      return { queryKey: ['report-products'], queryFn: reportsApi.products };
+    case 'customers':
+      return { queryKey: ['report-customers'], queryFn: reportsApi.customers };
+    case 'stock-valuation':
+      return { queryKey: ['report-stock-valuation'], queryFn: reportsApi.stockValuation };
+    case 'sales':
+      return { queryKey: ['report-sales', range], queryFn: () => reportsApi.sales(range.from, toEnd(range.to)) };
+    case 'purchases':
+      return { queryKey: ['report-purchases', range], queryFn: () => reportsApi.purchases(range.from, toEnd(range.to)) };
+    case 'expenses':
+      return { queryKey: ['report-expenses', range], queryFn: () => reportsApi.expenses(range.from, range.to) };
+  }
+}
+
+function rangeLabel(range: Range) {
+  if (!range.from && !range.to) return 'All dates';
+  return `${range.from ? pdfDate(range.from) : 'Start'} to ${range.to ? pdfDate(range.to) : 'today'}`;
+}
+
+function toPdfSection(key: TabKey, data: any, range: Range): PdfTableSection {
+  switch (key) {
+    case 'products': {
+      const d = data as ProductsReport;
+      return {
+        heading: 'Products Report',
+        description: 'Product catalogue with stock on hand, pricing, stock value and completed-sales revenue.',
+        stats: [
+          { label: 'Products', value: `${d.count} (${d.activeCount} active)` },
+          { label: 'Low stock', value: String(d.lowStockCount) },
+          { label: 'Stock value', value: pdfMoney(d.totalStockValue) },
+          { label: 'Sales revenue', value: pdfMoney(d.totalSalesRevenue) },
+        ],
+        columns: [
+          { header: 'SKU', width: 26 },
+          { header: 'Product' },
+          { header: 'Category', width: 26 },
+          { header: 'Brand', width: 24 },
+          { header: 'On hand', align: 'right', width: 22 },
+          { header: 'Cost', align: 'right', width: 28 },
+          { header: 'Price', align: 'right', width: 28 },
+          { header: 'Stock value', align: 'right', width: 32 },
+          { header: 'Revenue', align: 'right', width: 32 },
+          { header: 'Status', width: 20 },
+        ],
+        rows: d.products.map((p) => [
+          p.sku,
+          p.name,
+          p.category ?? '-',
+          p.brand ?? '-',
+          `${pdfNumber(p.onHand)} ${p.unit ?? ''}`,
+          pdfMoney(p.costPrice),
+          pdfMoney(p.sellingPrice),
+          pdfMoney(p.stockValue),
+          pdfMoney(p.salesRevenue),
+          !p.isActive ? 'Inactive' : p.isLowStock ? 'Low stock' : 'OK',
+        ]),
+        foot: ['', 'Total', '', '', '', '', '', pdfMoney(d.totalStockValue), pdfMoney(d.totalSalesRevenue), ''],
+      };
+    }
+    case 'customers': {
+      const d = data as CustomersReport;
+      return {
+        heading: 'Customers Report',
+        description: 'Customers ranked by completed-sales revenue, with quotation activity.',
+        stats: [
+          { label: 'Customers', value: String(d.count) },
+          { label: 'Active', value: String(d.activeCount) },
+          { label: 'Total revenue', value: pdfMoney(d.totalRevenue) },
+        ],
+        columns: [
+          { header: 'Customer' },
+          { header: 'Contact', width: 34 },
+          { header: 'Phone', width: 28 },
+          { header: 'Email', width: 44 },
+          { header: 'Sales', align: 'right', width: 15 },
+          { header: 'Quotes', align: 'right', width: 16 },
+          { header: 'Last purchase', width: 28 },
+          { header: 'Revenue', align: 'right', width: 32 },
+        ],
+        rows: d.customers.map((c) => [
+          c.name + (c.isActive ? '' : ' (inactive)'),
+          c.contactPerson ?? '-',
+          c.phone ?? '-',
+          c.email ?? '-',
+          c.salesCount,
+          c.quotationCount,
+          c.lastPurchaseAt ? pdfDate(c.lastPurchaseAt) : '-',
+          pdfMoney(c.totalRevenue),
+        ]),
+        foot: ['Total', '', '', '', d.customers.reduce((s, c) => s + c.salesCount, 0), '', '', pdfMoney(d.totalRevenue)],
+      };
+    }
+    case 'stock-valuation': {
+      const rows = (data ?? []) as any[];
+      const total = rows.reduce((s, r) => s + r.value, 0);
+      return {
+        heading: 'Stock Valuation',
+        description: 'On-hand quantity (base unit) valued at cost price.',
+        stats: [
+          { label: 'Products', value: String(rows.length) },
+          { label: 'Total stock value', value: pdfMoney(total) },
+        ],
+        columns: [
+          { header: 'SKU', width: 32 },
+          { header: 'Product' },
+          { header: 'On hand', align: 'right', width: 30 },
+          { header: 'Cost price', align: 'right', width: 34 },
+          { header: 'Value', align: 'right', width: 36 },
+        ],
+        rows: rows.map((r) => [r.sku, r.name, `${pdfNumber(r.onHand)} ${r.unit ?? ''}`, pdfMoney(r.costPrice), pdfMoney(r.value)]),
+        foot: ['', 'Total', '', '', pdfMoney(total)],
+      };
+    }
+    case 'sales':
+      return {
+        heading: 'Sales Report',
+        description: `Completed sales | ${rangeLabel(range)}`,
+        stats: [
+          { label: 'Completed sales', value: String(data?.count ?? 0) },
+          { label: 'Total revenue', value: pdfMoney(data?.totalRevenue ?? 0) },
+        ],
+        columns: [
+          { header: 'Sale no.', width: 36 },
+          { header: 'Customer' },
+          { header: 'Date', width: 40 },
+          { header: 'Items', align: 'right', width: 16 },
+          { header: 'Total', align: 'right', width: 36 },
+        ],
+        rows: (data?.sales ?? []).map((s: any) => [
+          s.saleNumber,
+          s.customerName || 'Walk-in',
+          pdfDate(s.createdAt, true),
+          s.items?.length ?? 0,
+          pdfMoney(s.totalAmount),
+        ]),
+        foot: ['', 'Total', '', '', pdfMoney(data?.totalRevenue ?? 0)],
+      };
+    case 'purchases':
+      return {
+        heading: 'Purchases Report',
+        description: `Received purchase orders | ${rangeLabel(range)}`,
+        stats: [
+          { label: 'Received orders', value: String(data?.count ?? 0) },
+          { label: 'Total spend', value: pdfMoney(data?.totalSpend ?? 0) },
+        ],
+        columns: [
+          { header: 'PO number', width: 36 },
+          { header: 'Supplier' },
+          { header: 'Date', width: 40 },
+          { header: 'Total', align: 'right', width: 36 },
+        ],
+        rows: (data?.purchases ?? []).map((p: any) => [p.poNumber, p.supplier?.name, pdfDate(p.createdAt, true), pdfMoney(p.totalAmount)]),
+        foot: ['', 'Total', '', pdfMoney(data?.totalSpend ?? 0)],
+      };
+    case 'expenses': {
+      const byCat = Object.entries((data?.byCategory ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]);
+      return {
+        heading: 'Expenses Report',
+        description: `Recorded expenses | ${rangeLabel(range)}`,
+        stats: [
+          { label: 'Recorded', value: String(data?.count ?? 0) },
+          { label: 'Total expenses', value: pdfMoney(data?.totalSpend ?? 0) },
+          ...byCat.slice(0, 2).map(([c, a]) => ({ label: EXPENSE_CATEGORY_LABELS[c] || c, value: pdfMoney(a) })),
+        ],
+        columns: [
+          { header: 'Expense no.', width: 36 },
+          { header: 'Category', width: 30 },
+          { header: 'Description' },
+          { header: 'Date', width: 30 },
+          { header: 'Amount', align: 'right', width: 34 },
+        ],
+        rows: (data?.expenses ?? []).map((e: any) => [
+          e.expenseNumber,
+          EXPENSE_CATEGORY_LABELS[e.category] || e.category,
+          e.description ?? '-',
+          pdfDate(e.expenseDate),
+          pdfMoney(e.amount),
+        ]),
+        foot: ['', '', 'Total', '', pdfMoney(data?.totalSpend ?? 0)],
+      };
+    }
+  }
+}
+
+// ---------- page ----------
 
 export default function ReportsPage() {
-  const { ready } = useRequireAuth();
-  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('stock-valuation');
+  const { ready } = useRequireAuth('reports.view');
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<TabKey>('products');
+  const [range, setRange] = useState<Range>({});
+  const current = TABS.find((t) => t.key === tab)!;
 
   if (!ready) {
     return <AuthLoadingShell />;
   }
 
+  const exportCurrent = async () => {
+    const data = await qc.fetchQuery(reportQuery(tab, range) as any);
+    await exportReportPdf({
+      title: `${current.label} Report`,
+      subtitle: current.dated ? rangeLabel(range) : undefined,
+      filename: `${tab}-report-${fileStamp()}`,
+      orientation: tab === 'products' || tab === 'customers' ? 'landscape' : 'portrait',
+      sections: [toPdfSection(tab, data, range)],
+    });
+  };
+
+  const exportAll = async () => {
+    const all = await Promise.all(TABS.map((t) => qc.fetchQuery(reportQuery(t.key, range) as any)));
+    await exportReportPdf({
+      title: 'Business Reports',
+      subtitle: `Dated reports: ${rangeLabel(range)}`,
+      filename: `all-reports-${fileStamp()}`,
+      orientation: 'landscape',
+      pageBreakBetweenSections: true,
+      sections: TABS.map((t, i) => toPdfSection(t.key, all[i], range)),
+    });
+  };
+
   return (
     <AppShell>
-      <PageHeader title="Reports" description="Stock valuation, sales, purchasing, and expense summaries." />
+      <PageHeader
+        title="Reports"
+        description="Products, customers, stock valuation, sales, purchasing, and expense summaries."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <PdfButton onExport={exportCurrent} label={`Export ${current.label}`} />
+            <PdfButton onExport={exportAll} label="Export all reports" variant="accent" />
+          </div>
+        }
+      />
 
-      <div className="flex gap-1 mb-5 border-b border-border overflow-x-auto">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              'px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap',
-              tab === t.key ? 'border-brand-500 text-ink' : 'border-transparent text-muted hover:text-ink',
+      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex gap-1 overflow-x-auto rounded-full border border-border bg-surface p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={cn(
+                'whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
+                tab === t.key ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink',
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {current.dated && (
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="label">From</label>
+              <input type="date" className="input" value={range.from ?? ''} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value || undefined }))} />
+            </div>
+            <div>
+              <label className="label">To</label>
+              <input type="date" className="input" value={range.to ?? ''} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value || undefined }))} />
+            </div>
+            {(range.from || range.to) && (
+              <button className="btn-outline" onClick={() => setRange({})}>
+                Clear
+              </button>
             )}
-          >
-            {t.label}
-          </button>
-        ))}
+          </div>
+        )}
       </div>
 
+      {tab === 'products' && <ProductsReportView />}
+      {tab === 'customers' && <CustomersReportView />}
       {tab === 'stock-valuation' && <StockValuationReport />}
-      {tab === 'sales' && <SalesReport />}
-      {tab === 'purchases' && <PurchasesReport />}
-      {tab === 'expenses' && <ExpensesReport />}
+      {tab === 'sales' && <SalesReport range={range} />}
+      {tab === 'purchases' && <PurchasesReport range={range} />}
+      {tab === 'expenses' && <ExpensesReport range={range} />}
     </AppShell>
   );
 }
 
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="card p-5">
+      <div className="mb-1 text-xs uppercase tracking-wide text-muted">{label}</div>
+      <div className="text-xl font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function ProductsReportView() {
+  const { data, isLoading } = useQuery(reportQuery('products', {}) as { queryKey: string[]; queryFn: () => Promise<ProductsReport> });
+  return (
+    <div>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Products" value={`${data?.count ?? 0}`} />
+        <Stat label="Low Stock" value={data?.lowStockCount ?? 0} />
+        <Stat label="Stock Value" value={formatCurrency(data?.totalStockValue ?? 0)} />
+        <Stat label="Sales Revenue" value={formatCurrency(data?.totalSalesRevenue ?? 0)} />
+      </div>
+      <div className="card overflow-x-auto">
+        <table className="table-shell">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Product</th>
+              <th>Category / Brand</th>
+              <th className="text-right">On Hand</th>
+              <th className="text-right">Cost</th>
+              <th className="text-right">Price</th>
+              <th className="text-right">Stock Value</th>
+              <th className="text-right">Revenue</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading && <LoadingTableRow colSpan={9} />}
+            {data?.products.map((p) => (
+              <tr key={p.productId}>
+                <td className="font-mono text-xs text-muted">{p.sku}</td>
+                <td className="font-medium">{p.name}</td>
+                <td className="text-xs text-muted">{[p.category, p.brand].filter(Boolean).join(' · ') || '—'}</td>
+                <td className="text-right text-muted">{formatNumber(p.onHand)} {p.unit}</td>
+                <td className="text-right text-muted">{formatCurrency(p.costPrice)}</td>
+                <td className="text-right text-muted">{formatCurrency(p.sellingPrice)}</td>
+                <td className="text-right">{formatCurrency(p.stockValue)}</td>
+                <td className="text-right">{formatCurrency(p.salesRevenue)}</td>
+                <td>
+                  <span
+                    className={cn(
+                      'badge',
+                      !p.isActive ? 'bg-brand-50 text-muted' : p.isLowStock ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700',
+                    )}
+                  >
+                    {!p.isActive ? 'Inactive' : p.isLowStock ? 'Low stock' : 'OK'}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function CustomersReportView() {
+  const { data, isLoading } = useQuery(reportQuery('customers', {}) as { queryKey: string[]; queryFn: () => Promise<CustomersReport> });
+  return (
+    <div>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Stat label="Customers" value={data?.count ?? 0} />
+        <Stat label="Active" value={data?.activeCount ?? 0} />
+        <Stat label="Total Revenue" value={formatCurrency(data?.totalRevenue ?? 0)} />
+      </div>
+      <div className="card overflow-x-auto">
+        <table className="table-shell">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Contact</th>
+              <th className="text-right">Sales</th>
+              <th className="text-right">Quotes</th>
+              <th>Last Purchase</th>
+              <th className="text-right">Revenue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading && <LoadingTableRow colSpan={6} />}
+            {data?.customers.map((c) => (
+              <tr key={c.customerId}>
+                <td>
+                  <div className="font-medium">{c.name}</div>
+                  {!c.isActive && <div className="text-xs text-muted">Inactive</div>}
+                </td>
+                <td className="text-xs text-muted">
+                  {[c.contactPerson, c.phone, c.email].filter(Boolean).join(' · ') || '—'}
+                </td>
+                <td className="text-right text-muted">{c.salesCount}</td>
+                <td className="text-right text-muted">{c.quotationCount}</td>
+                <td className="text-xs text-muted">{c.lastPurchaseAt ? formatDate(c.lastPurchaseAt) : '—'}</td>
+                <td className="text-right font-medium">{formatCurrency(c.totalRevenue)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function StockValuationReport() {
-  const { data, isLoading } = useQuery({ queryKey: ['report-stock-valuation'], queryFn: reportsApi.stockValuation });
+  const { data, isLoading } = useQuery(reportQuery('stock-valuation', {}) as { queryKey: string[]; queryFn: () => Promise<any[]> });
   const totalValue = data?.reduce((sum: number, row: any) => sum + row.value, 0) || 0;
 
   return (
@@ -80,30 +459,24 @@ function StockValuationReport() {
           ))}
         </tbody>
       </table>
-      <div className="flex justify-end px-4 py-3 border-t border-border">
+      <div className="flex justify-end border-t border-border px-4 py-3">
         <div className="text-sm">
-          <span className="text-muted mr-2">Total Stock Value</span>
-          <span className="font-semibold text-base">{formatCurrency(totalValue)}</span>
+          <span className="mr-2 text-muted">Total Stock Value</span>
+          <span className="text-base font-semibold">{formatCurrency(totalValue)}</span>
         </div>
       </div>
     </div>
   );
 }
 
-function SalesReport() {
-  const { data, isLoading } = useQuery({ queryKey: ['report-sales'], queryFn: () => reportsApi.sales() });
+function SalesReport({ range }: { range: Range }) {
+  const { data, isLoading } = useQuery(reportQuery('sales', range) as { queryKey: unknown[]; queryFn: () => Promise<any> });
 
   return (
     <div>
-      <div className="card p-5 mb-4 flex gap-8">
-        <div>
-          <div className="text-xs text-muted uppercase tracking-wide mb-1">Total Revenue</div>
-          <div className="text-xl font-semibold">{formatCurrency(data?.totalRevenue || 0)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-muted uppercase tracking-wide mb-1">Completed Sales</div>
-          <div className="text-xl font-semibold">{data?.count || 0}</div>
-        </div>
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <Stat label="Total Revenue" value={formatCurrency(data?.totalRevenue || 0)} />
+        <Stat label="Completed Sales" value={data?.count || 0} />
       </div>
       <div className="card overflow-x-auto">
         <table className="table-shell">
@@ -121,7 +494,7 @@ function SalesReport() {
               <tr key={s.id}>
                 <td className="font-medium">{s.saleNumber}</td>
                 <td className="text-muted">{s.customerName || 'Walk-in'}</td>
-                <td className="text-muted text-xs">{formatDate(s.createdAt)}</td>
+                <td className="text-xs text-muted">{formatDate(s.createdAt)}</td>
                 <td className="text-muted">{formatCurrency(s.totalAmount)}</td>
               </tr>
             ))}
@@ -132,20 +505,14 @@ function SalesReport() {
   );
 }
 
-function PurchasesReport() {
-  const { data, isLoading } = useQuery({ queryKey: ['report-purchases'], queryFn: () => reportsApi.purchases() });
+function PurchasesReport({ range }: { range: Range }) {
+  const { data, isLoading } = useQuery(reportQuery('purchases', range) as { queryKey: unknown[]; queryFn: () => Promise<any> });
 
   return (
     <div>
-      <div className="card p-5 mb-4 flex gap-8">
-        <div>
-          <div className="text-xs text-muted uppercase tracking-wide mb-1">Total Spend</div>
-          <div className="text-xl font-semibold">{formatCurrency(data?.totalSpend || 0)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-muted uppercase tracking-wide mb-1">Received Orders</div>
-          <div className="text-xl font-semibold">{data?.count || 0}</div>
-        </div>
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <Stat label="Total Spend" value={formatCurrency(data?.totalSpend || 0)} />
+        <Stat label="Received Orders" value={data?.count || 0} />
       </div>
       <div className="card overflow-x-auto">
         <table className="table-shell">
@@ -163,7 +530,7 @@ function PurchasesReport() {
               <tr key={p.id}>
                 <td className="font-medium">{p.poNumber}</td>
                 <td className="text-muted">{p.supplier?.name}</td>
-                <td className="text-muted text-xs">{formatDate(p.createdAt)}</td>
+                <td className="text-xs text-muted">{formatDate(p.createdAt)}</td>
                 <td className="text-muted">{formatCurrency(p.totalAmount)}</td>
               </tr>
             ))}
@@ -174,40 +541,23 @@ function PurchasesReport() {
   );
 }
 
-const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
-  RENT: 'Rent',
-  UTILITIES: 'Utilities',
-  SALARIES: 'Salaries',
-  TRANSPORT: 'Transport',
-  OFFICE: 'Office',
-  SUPPLIES: 'Supplies',
-  MAINTENANCE: 'Maintenance',
-  MISC: 'Misc',
-};
-
-function ExpensesReport() {
-  const { data, isLoading } = useQuery({ queryKey: ['report-expenses'], queryFn: () => reportsApi.expenses() });
+function ExpensesReport({ range }: { range: Range }) {
+  const { data, isLoading } = useQuery(reportQuery('expenses', range) as { queryKey: unknown[]; queryFn: () => Promise<any> });
   const byCategory = data?.byCategory
     ? Object.entries(data.byCategory as Record<string, number>).sort((a, b) => b[1] - a[1])
     : [];
 
   return (
     <div>
-      <div className="card p-5 mb-4 flex flex-wrap gap-8">
-        <div>
-          <div className="text-xs text-muted uppercase tracking-wide mb-1">Total Expenses</div>
-          <div className="text-xl font-semibold">{formatCurrency(data?.totalSpend || 0)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-muted uppercase tracking-wide mb-1">Recorded</div>
-          <div className="text-xl font-semibold">{data?.count || 0}</div>
-        </div>
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <Stat label="Total Expenses" value={formatCurrency(data?.totalSpend || 0)} />
+        <Stat label="Recorded" value={data?.count || 0} />
       </div>
 
       {byCategory.length > 0 && (
-        <div className="card p-5 mb-4">
-          <div className="text-xs text-muted uppercase tracking-wide mb-3">By Category</div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="card mb-4 p-5">
+          <div className="mb-3 text-xs uppercase tracking-wide text-muted">By Category</div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {byCategory.map(([category, amount]) => (
               <div key={category}>
                 <div className="text-xs text-muted">{EXPENSE_CATEGORY_LABELS[category] || category}</div>
@@ -234,7 +584,7 @@ function ExpensesReport() {
               <tr key={e.id}>
                 <td className="font-medium">{e.expenseNumber}</td>
                 <td className="text-muted">{EXPENSE_CATEGORY_LABELS[e.category] || e.category}</td>
-                <td className="text-muted text-xs">{formatDate(e.expenseDate)}</td>
+                <td className="text-xs text-muted">{formatDate(e.expenseDate)}</td>
                 <td className="text-muted">{formatCurrency(e.amount)}</td>
               </tr>
             ))}

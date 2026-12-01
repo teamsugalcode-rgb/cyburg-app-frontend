@@ -11,6 +11,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { quotationsApi } from '@/lib/resources';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportQuotationsSummaryPdf } from '@/lib/pdf-documents';
 
 const STATUS_COLORS: Record<string, string> = {
   DRAFT: 'bg-brand-50 text-muted',
@@ -47,9 +49,16 @@ export default function QuotationsPage() {
         title="Quotations"
         description="Quote a customer, then convert the quote into a sale."
         action={
-          <Link href="/sales/quotations/new" className="btn-accent">
-            <Plus size={16} /> New Quotation
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <PdfButton
+              label="Quotation summary PDF"
+              disabled={!quotes?.length}
+              onExport={() => exportQuotationsSummaryPdf(quotes ?? [])}
+            />
+            <Link href="/sales/quotations/new" className="btn-accent">
+              <Plus size={16} /> New Quotation
+            </Link>
+          </div>
         }
       />
       <div className="card overflow-x-auto">

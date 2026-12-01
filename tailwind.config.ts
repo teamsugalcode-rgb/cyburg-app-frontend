@@ -12,6 +12,16 @@ const config: Config = {
         muted: 'var(--muted)',
         border: 'var(--border-color)',
         'border-soft': 'var(--border-color-soft)',
+        accent: {
+          DEFAULT: 'var(--accent)',
+          hover: 'var(--accent-hover)',
+          soft: 'var(--accent-soft)',
+          ink: 'var(--accent-ink)',
+        },
+        sidebar: {
+          DEFAULT: 'var(--sidebar)',
+          ink: 'var(--sidebar-ink)',
+        },
         brand: {
           50: 'var(--brand-50)',
           100: 'var(--brand-100)',

@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Package, Boxes, Ruler, Truck, ClipboardList, ShoppingCart,
   Store, BarChart3, Users, Settings, LogOut, Menu, X, Wallet, KeyRound, ChevronDown,
-  Tags, Award, Contact, FileText,
+  Tags, Award, Contact, FileText, PackageCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/auth-store';
@@ -37,6 +37,7 @@ const NAV: NavItem[] = [
   { href: '/customers', label: 'Customers', icon: Contact, permission: 'customers.manage' },
   { href: '/sales/quotations', label: 'Quotations', icon: FileText, permission: 'quotations.manage' },
   { href: '/sales', label: 'Sales', icon: ShoppingCart, permission: 'sales.manage' },
+  { href: '/deliveries', label: 'Delivery Receipts', icon: PackageCheck, permission: 'sales.manage' },
   { href: '/expenses', label: 'Expenses', icon: Wallet, permission: 'expenses.manage' },
   { href: '/reports', label: 'Reports', icon: BarChart3, permission: 'reports.view' },
   { href: '/users', label: 'Users', icon: Users, permission: 'users.manage' },
@@ -163,18 +164,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           aria-label="Close navigation menu"
-          className="fixed inset-0 z-40 bg-brand-50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
       )}
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-neutral-950 text-white transition-transform dark:bg-black lg:static lg:z-auto lg:w-64 lg:max-w-none lg:translate-x-0 lg:pointer-events-auto',
+          'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-sidebar text-sidebar-ink transition-transform lg:sticky lg:top-0 lg:h-screen lg:z-auto lg:w-64 lg:max-w-none lg:translate-x-0 lg:pointer-events-auto',
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none lg:translate-x-0',
         )}
       >
-        <div className="px-5 py-5 flex items-center gap-2.5 border-b border-white/10">
+        <div className="px-5 py-5 flex items-center gap-2.5 border-b border-white/10 lg:py-6">
           <Image
             src="/logo.jpg"
             alt="CYBURG INDUSTRIAL EQUIPMENT TRADING"
@@ -184,7 +185,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             priority
           />
           <div>
-            <div className="font-semibold leading-none text-[15px]">CYBURG</div>
+            <div className="font-semibold leading-none text-lg tracking-tight">CYBURG</div>
             <div className="text-[11px] text-white/50 leading-none mt-1">Industrial Equipment</div>
           </div>
           <button
@@ -197,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
+        <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-1">
           {visibleNav.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname?.startsWith(href + '/');
             return (
@@ -205,11 +206,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={href}
                 href={href}
                 className={cn(
-                  'flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors',
-                  active ? 'bg-white/10 text-white font-medium' : 'text-white/60 hover:bg-white/5 hover:text-white',
+                  'flex items-center gap-3 px-4 py-2.5 rounded-full text-sm transition-colors',
+                  active ? 'bg-accent text-accent-ink font-semibold' : 'text-white/75 hover:bg-white/10 hover:text-white',
                 )}
               >
-                <Icon size={16} />
+                <Icon size={18} strokeWidth={1.75} />
                 {label}
               </Link>
             );
@@ -218,13 +219,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <main className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 border-b border-border bg-canvas/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 border-b border-border-soft bg-canvas/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:py-4">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 aria-label="Open navigation menu"
-                className="inline-flex shrink-0 items-center justify-center rounded-md border border-border bg-surface p-2 text-ink shadow-sm lg:hidden"
+                className="inline-flex shrink-0 items-center justify-center rounded-full border border-border bg-surface p-2 text-ink lg:hidden"
                 onClick={() => setMobileNavOpen(true)}
               >
                 <Menu size={18} />
@@ -244,11 +245,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label="Account menu"
                 onClick={() => setUserMenuOpen((open) => !open)}
                 className={cn(
-                  'flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1.5 text-right transition-colors sm:max-w-[16rem] sm:gap-2 sm:px-2.5',
+                  'flex min-w-0 items-center gap-1.5 rounded-full border border-border py-1 pl-1 pr-2 text-left transition-colors sm:max-w-[16rem] sm:gap-2.5 sm:pr-3',
                   userMenuOpen ? 'bg-brand-50' : 'hover:bg-brand-50',
                 )}
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold uppercase text-brand-600 sm:hidden">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold uppercase text-accent-ink">
                   {user?.fullName?.trim().charAt(0) || 'U'}
                 </span>
                 <div className="hidden min-w-0 sm:block">
@@ -264,7 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 z-40 mt-1.5 w-56 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg"
+                  className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-border bg-surface py-1 shadow-lg"
                 >
                   <div className="border-b border-border px-3 pb-2 pt-1 sm:hidden">
                     <div className="truncate text-sm font-medium text-ink">{user?.fullName}</div>

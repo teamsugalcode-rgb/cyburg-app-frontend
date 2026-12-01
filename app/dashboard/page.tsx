@@ -26,8 +26,8 @@ function StatCard({
       <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3">
         <span className="text-[11px] font-medium uppercase leading-tight tracking-wide text-muted sm:text-xs">{label}</span>
         <div
-          className={`h-7 w-7 shrink-0 rounded-md flex items-center justify-center sm:h-8 sm:w-8 ${
-            tone === 'warning' ? 'bg-amber-100 text-amber-600' : 'bg-brand-50 text-brand-600'
+          className={`h-9 w-9 shrink-0 rounded-full flex items-center justify-center sm:h-10 sm:w-10 ${
+            tone === 'warning' ? 'bg-accent-soft text-amber-600' : 'border border-border text-ink'
           }`}
         >
           <Icon size={16} />
@@ -78,7 +78,7 @@ export default function DashboardPage() {
     <AppShell>
       <div className="mb-5 flex items-start justify-between gap-3 sm:mb-6">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-ink sm:text-xl">Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-4xl">Dashboard</h1>
           <p className="mt-1 text-xs text-muted sm:text-sm">Overview of inventory, purchasing, and sales activity.</p>
         </div>
         <Link href="/pos" className="btn-accent shrink-0">

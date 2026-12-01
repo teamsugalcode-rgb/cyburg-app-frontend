@@ -2,6 +2,7 @@ import { api } from './api-client';
 import type {
   Product, Supplier, PurchaseOrder, Sale, Expense, StockMovement, DashboardSummary, Role, User, ProductUnit, ProductUnitConversion,
   Permission, ExpenseCategory, ExpensePaymentMethod, NamedCatalog, Customer, Quotation, LowStockAlert, ProductSerial,
+  DeliveryReceipt, DeliverableSale, DeliverySummary, ProductsReport, CustomersReport,
 } from '@/types';
 
 // ---------- Auth ----------
@@ -207,6 +208,8 @@ export const reportsApi = {
   expenses: (from?: string, to?: string) =>
     api.get('/reports/expenses', { params: { from, to } }).then((r) => r.data),
   movements: (productId?: string) => api.get('/reports/movements', { params: { productId } }).then((r) => r.data),
+  products: (): Promise<ProductsReport> => api.get('/reports/products').then((r) => r.data),
+  customers: (): Promise<CustomersReport> => api.get('/reports/customers').then((r) => r.data),
 };
 
 // ---------- Users & Roles ----------
@@ -237,4 +240,31 @@ export const settingsApi = {
 // ---------- Audit Log ----------
 export const auditLogApi = {
   list: (entityType?: string) => api.get('/audit-log', { params: { entityType } }).then((r) => r.data),
+};
+
+// ---------- Delivery Receipts ----------
+export type DeliveryReceiptHeader = {
+  deliveryAddress?: string;
+  deliveryDate?: string;
+  deliveredBy?: string;
+  receivedBy?: string;
+  vehicleNo?: string;
+  remarks?: string;
+};
+
+export const deliveryReceiptsApi = {
+  list: (saleId?: string): Promise<DeliveryReceipt[]> =>
+    api.get('/delivery-receipts', { params: { saleId } }).then((r) => r.data),
+  get: (id: string): Promise<DeliveryReceipt> => api.get(`/delivery-receipts/${id}`).then((r) => r.data),
+  deliverable: (saleId: string): Promise<DeliverableSale> =>
+    api.get(`/delivery-receipts/deliverable/${saleId}`).then((r) => r.data),
+  summary: (params?: { from?: string; to?: string; status?: 'PENDING' | 'DELIVERED' }): Promise<DeliverySummary> =>
+    api.get('/delivery-receipts/summary', { params }).then((r) => r.data),
+  create: (data: DeliveryReceiptHeader & { saleId: string; items: Array<{ saleItemId: string; quantity: number }> }): Promise<DeliveryReceipt> =>
+    api.post('/delivery-receipts', data).then((r) => r.data),
+  update: (id: string, data: DeliveryReceiptHeader): Promise<DeliveryReceipt> =>
+    api.patch(`/delivery-receipts/${id}`, data).then((r) => r.data),
+  markDelivered: (id: string, receivedBy?: string): Promise<DeliveryReceipt> =>
+    api.post(`/delivery-receipts/${id}/deliver`, receivedBy ? { receivedBy } : {}).then((r) => r.data),
+  cancel: (id: string): Promise<DeliveryReceipt> => api.post(`/delivery-receipts/${id}/cancel`).then((r) => r.data),
 };

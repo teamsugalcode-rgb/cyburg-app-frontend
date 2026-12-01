@@ -268,3 +268,123 @@ export interface User {
   isActive: boolean;
   userRoles?: Array<{ role: Role }>;
 }
+
+// ---------- Delivery Receipts ----------
+export type DeliveryReceiptStatus = 'PENDING' | 'DELIVERED' | 'CANCELLED';
+
+export interface DeliveryReceiptItem {
+  id: string;
+  deliveryReceiptId: string;
+  saleItemId: string;
+  productId: string;
+  unitId: string;
+  quantity: string;
+  product?: Product;
+  unit?: ProductUnit;
+}
+
+export interface DeliveryReceipt {
+  id: string;
+  drNumber: string;
+  saleId: string;
+  customerId?: string | null;
+  customerName?: string | null;
+  deliveryAddress?: string | null;
+  deliveryDate: string;
+  deliveredBy?: string | null;
+  receivedBy?: string | null;
+  vehicleNo?: string | null;
+  status: DeliveryReceiptStatus;
+  remarks?: string | null;
+  deliveredAt?: string | null;
+  createdAt: string;
+  customer?: Customer | null;
+  createdBy?: { fullName: string } | null;
+  sale?: { id: string; saleNumber: string; createdAt?: string; totalAmount?: string } | null;
+  items: DeliveryReceiptItem[];
+}
+
+export interface DeliverableLine {
+  saleItemId: string;
+  productId: string;
+  unitId: string;
+  product?: Product;
+  unit?: ProductUnit;
+  ordered: number;
+  delivered: number;
+  remaining: number;
+}
+
+export interface DeliverableSale {
+  sale: Sale;
+  items: DeliverableLine[];
+}
+
+export interface DeliverySummaryRow {
+  productId: string;
+  sku: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  deliveredQuantity: number;
+  pendingQuantity: number;
+  receiptCount: number;
+}
+
+export interface DeliverySummary {
+  receiptCount: number;
+  deliveredCount: number;
+  pendingCount: number;
+  lineCount: number;
+  totalQuantity: number;
+  items: DeliverySummaryRow[];
+}
+
+// ---------- Reports ----------
+export interface ProductReportRow {
+  productId: string;
+  sku: string;
+  name: string;
+  category: string | null;
+  brand: string | null;
+  unit: string | null;
+  onHand: number;
+  minimumStock: number;
+  costPrice: number;
+  sellingPrice: number;
+  stockValue: number;
+  isLowStock: boolean;
+  isActive: boolean;
+  salesLines: number;
+  salesRevenue: number;
+}
+
+export interface ProductsReport {
+  count: number;
+  activeCount: number;
+  lowStockCount: number;
+  totalStockValue: number;
+  totalSalesRevenue: number;
+  products: ProductReportRow[];
+}
+
+export interface CustomerReportRow {
+  customerId: string;
+  name: string;
+  contactPerson?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  isActive: boolean;
+  salesCount: number;
+  totalRevenue: number;
+  lastPurchaseAt: string | null;
+  quotationCount: number;
+}
+
+export interface CustomersReport {
+  count: number;
+  activeCount: number;
+  totalRevenue: number;
+  customers: CustomerReportRow[];
+}
