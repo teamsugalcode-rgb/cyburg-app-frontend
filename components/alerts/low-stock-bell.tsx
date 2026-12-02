@@ -46,7 +46,7 @@ export function LowStockBell() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
+        <div className="fixed inset-x-3 top-16 z-40 overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 rounded-2xl border border-border bg-surface shadow-lg">
           <div className="border-b border-border px-3 py-2 text-sm font-semibold">Low stock</div>
           {alerts.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted">All products are above minimum stock.</p>
