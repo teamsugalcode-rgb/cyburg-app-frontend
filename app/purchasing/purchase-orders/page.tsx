@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, Pencil, Plus, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { purchaseOrdersApi } from '@/lib/resources';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
@@ -22,9 +24,9 @@ export default function PurchaseOrdersPage() {
   const { ready } = useRequireAuth();
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: pos, isLoading } = useQuery({
+  const { rows: pos, isLoading, pagination } = usePagedQuery({
     queryKey: ['purchase-orders'],
-    queryFn: purchaseOrdersApi.list,
+    queryFn: purchaseOrdersApi.paged,
     enabled: ready,
   });
 
@@ -51,6 +53,7 @@ export default function PurchaseOrdersPage() {
       <PageHeader
         title="Purchase Orders"
         description="Create draft orders, then receive them to add stock."
+        refresh
         action={
           <Link href="/purchasing/purchase-orders/new" className="btn-accent">
             <Plus size={16} /> New Purchase Order
@@ -72,7 +75,12 @@ export default function PurchaseOrdersPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={6} />}
-            {pos?.map((po) => {
+            {!isLoading && pos.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-muted">No purchase orders yet.</td>
+              </tr>
+            )}
+            {pos.map((po) => {
               const canMutate = po.status !== 'RECEIVED' && po.status !== 'CANCELLED';
               return (
                 <tr
@@ -122,6 +130,7 @@ export default function PurchaseOrdersPage() {
             })}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </AppShell>
   );

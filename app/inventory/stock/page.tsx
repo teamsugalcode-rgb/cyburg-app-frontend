@@ -1,10 +1,11 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { stockApi, stockMovementsApi } from '@/lib/resources';
 import { formatDate, formatNumber } from '@/lib/utils';
 
@@ -20,15 +21,23 @@ const TYPE_COLORS: Record<string, string> = {
 export default function StockPage() {
   const { ready } = useRequireAuth();
 
-  const { data: stocks, isLoading: loadingStocks } = useQuery({
+  const {
+    rows: stocks,
+    isLoading: loadingStocks,
+    pagination: stockPagination,
+  } = usePagedQuery({
     queryKey: ['stock'],
-    queryFn: stockApi.list,
+    queryFn: stockApi.paged,
     enabled: ready,
   });
 
-  const { data: movements, isLoading: loadingMovements } = useQuery({
+  const {
+    rows: movements,
+    isLoading: loadingMovements,
+    pagination: movementPagination,
+  } = usePagedQuery({
     queryKey: ['stock-movements'],
-    queryFn: () => stockMovementsApi.list({ take: 50 }),
+    queryFn: (paging) => stockMovementsApi.paged(paging),
     enabled: ready,
   });
 
@@ -38,7 +47,7 @@ export default function StockPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Stock" description="Current on-hand levels and the inventory movement ledger." />
+      <PageHeader title="Stock" description="Current on-hand levels and the inventory movement ledger." refresh />
 
       <div className="card overflow-x-auto mb-8">
         <table className="table-shell">
@@ -52,7 +61,12 @@ export default function StockPage() {
           </thead>
           <tbody>
             {loadingStocks && <LoadingTableRow colSpan={4} />}
-            {stocks?.map((s: any) => (
+            {!loadingStocks && stocks.length === 0 && (
+              <tr>
+                <td colSpan={4} className="py-8 text-center text-muted">No stock records.</td>
+              </tr>
+            )}
+            {stocks.map((s: any) => (
               <tr key={s.id}>
                 <td className="font-medium">{s.product.name}</td>
                 <td className="font-mono text-xs text-muted">{s.product.sku}</td>
@@ -62,6 +76,7 @@ export default function StockPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...stockPagination} />
       </div>
 
       <h2 className="text-sm font-semibold mb-3">Movement Ledger</h2>
@@ -79,7 +94,12 @@ export default function StockPage() {
           </thead>
           <tbody>
             {loadingMovements && <LoadingTableRow colSpan={6} />}
-            {movements?.map((m) => (
+            {!loadingMovements && movements.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-muted">No stock movements yet.</td>
+              </tr>
+            )}
+            {movements.map((m) => (
               <tr key={m.id}>
                 <td className="text-muted text-xs">{formatDate(m.createdAt)}</td>
                 <td className="font-medium">{m.product?.name}</td>
@@ -98,6 +118,7 @@ export default function StockPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...movementPagination} />
       </div>
     </AppShell>
   );

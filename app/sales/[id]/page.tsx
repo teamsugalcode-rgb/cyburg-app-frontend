@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, PackageCheck, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
+import { RefreshButton } from '@/components/ui/refresh-button';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { deliveryReceiptsApi, salesApi } from '@/lib/resources';
@@ -80,9 +81,12 @@ export default function SaleDetailPage() {
 
   return (
     <AppShell>
-      <button onClick={() => router.push('/sales')} className="flex items-center gap-1.5 text-sm text-muted hover:text-ink mb-4">
-        <ArrowLeft size={15} /> Back to Sales
-      </button>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <button onClick={() => router.push('/sales')} className="flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+          <ArrowLeft size={15} /> Back to Sales
+        </button>
+        <RefreshButton iconOnly />
+      </div>
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>

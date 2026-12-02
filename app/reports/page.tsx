@@ -6,7 +6,9 @@ import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
 import { PdfButton } from '@/components/ui/pdf-button';
+import { Pagination } from '@/components/ui/pagination';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { useClientPagination } from '@/hooks/use-pagination';
 import { reportsApi } from '@/lib/resources';
 import { exportReportPdf, fileStamp, pdfDate, pdfMoney, pdfNumber, type PdfTableSection } from '@/lib/pdf';
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils';
@@ -268,6 +270,7 @@ export default function ReportsPage() {
       <PageHeader
         title="Reports"
         description="Products, customers, stock valuation, sales, purchasing, and expense summaries."
+        refresh
         action={
           <div className="flex flex-wrap gap-2">
             <PdfButton onExport={exportCurrent} label={`Export ${current.label}`} />
@@ -331,6 +334,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 
 function ProductsReportView() {
   const { data, isLoading } = useQuery(reportQuery('products', {}) as { queryKey: string[]; queryFn: () => Promise<ProductsReport> });
+  const { pageRows, pagination } = useClientPagination(data?.products);
   return (
     <div>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -356,7 +360,7 @@ function ProductsReportView() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={9} />}
-            {data?.products.map((p) => (
+            {pageRows.map((p) => (
               <tr key={p.productId}>
                 <td className="font-mono text-xs text-muted">{p.sku}</td>
                 <td className="font-medium">{p.name}</td>
@@ -380,6 +384,7 @@ function ProductsReportView() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </div>
   );
@@ -387,6 +392,7 @@ function ProductsReportView() {
 
 function CustomersReportView() {
   const { data, isLoading } = useQuery(reportQuery('customers', {}) as { queryKey: string[]; queryFn: () => Promise<CustomersReport> });
+  const { pageRows, pagination } = useClientPagination(data?.customers);
   return (
     <div>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -408,7 +414,7 @@ function CustomersReportView() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={6} />}
-            {data?.customers.map((c) => (
+            {pageRows.map((c) => (
               <tr key={c.customerId}>
                 <td>
                   <div className="font-medium">{c.name}</div>
@@ -425,6 +431,7 @@ function CustomersReportView() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </div>
   );
@@ -433,6 +440,7 @@ function CustomersReportView() {
 function StockValuationReport() {
   const { data, isLoading } = useQuery(reportQuery('stock-valuation', {}) as { queryKey: string[]; queryFn: () => Promise<any[]> });
   const totalValue = data?.reduce((sum: number, row: any) => sum + row.value, 0) || 0;
+  const { pageRows, pagination } = useClientPagination<any>(data);
 
   return (
     <div className="card overflow-x-auto">
@@ -448,7 +456,7 @@ function StockValuationReport() {
         </thead>
         <tbody>
           {isLoading && <LoadingTableRow colSpan={5} />}
-          {data?.map((row: any) => (
+          {pageRows.map((row: any) => (
             <tr key={row.productId}>
               <td className="font-mono text-xs text-muted">{row.sku}</td>
               <td className="font-medium">{row.name}</td>
@@ -459,6 +467,7 @@ function StockValuationReport() {
           ))}
         </tbody>
       </table>
+      <Pagination {...pagination} />
       <div className="flex justify-end border-t border-border px-4 py-3">
         <div className="text-sm">
           <span className="mr-2 text-muted">Total Stock Value</span>
@@ -471,6 +480,7 @@ function StockValuationReport() {
 
 function SalesReport({ range }: { range: Range }) {
   const { data, isLoading } = useQuery(reportQuery('sales', range) as { queryKey: unknown[]; queryFn: () => Promise<any> });
+  const { pageRows, pagination } = useClientPagination<any>(data?.sales, range);
 
   return (
     <div>
@@ -490,7 +500,7 @@ function SalesReport({ range }: { range: Range }) {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={4} />}
-            {data?.sales?.map((s: any) => (
+            {pageRows.map((s: any) => (
               <tr key={s.id}>
                 <td className="font-medium">{s.saleNumber}</td>
                 <td className="text-muted">{s.customerName || 'Walk-in'}</td>
@@ -500,6 +510,7 @@ function SalesReport({ range }: { range: Range }) {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </div>
   );
@@ -507,6 +518,7 @@ function SalesReport({ range }: { range: Range }) {
 
 function PurchasesReport({ range }: { range: Range }) {
   const { data, isLoading } = useQuery(reportQuery('purchases', range) as { queryKey: unknown[]; queryFn: () => Promise<any> });
+  const { pageRows, pagination } = useClientPagination<any>(data?.purchases, range);
 
   return (
     <div>
@@ -526,7 +538,7 @@ function PurchasesReport({ range }: { range: Range }) {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={4} />}
-            {data?.purchases?.map((p: any) => (
+            {pageRows.map((p: any) => (
               <tr key={p.id}>
                 <td className="font-medium">{p.poNumber}</td>
                 <td className="text-muted">{p.supplier?.name}</td>
@@ -536,6 +548,7 @@ function PurchasesReport({ range }: { range: Range }) {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </div>
   );
@@ -546,6 +559,7 @@ function ExpensesReport({ range }: { range: Range }) {
   const byCategory = data?.byCategory
     ? Object.entries(data.byCategory as Record<string, number>).sort((a, b) => b[1] - a[1])
     : [];
+  const { pageRows, pagination } = useClientPagination<any>(data?.expenses, range);
 
   return (
     <div>
@@ -580,7 +594,7 @@ function ExpensesReport({ range }: { range: Range }) {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={4} />}
-            {data?.expenses?.map((e: any) => (
+            {pageRows.map((e: any) => (
               <tr key={e.id}>
                 <td className="font-medium">{e.expenseNumber}</td>
                 <td className="text-muted">{EXPENSE_CATEGORY_LABELS[e.category] || e.category}</td>
@@ -590,6 +604,7 @@ function ExpensesReport({ range }: { range: Range }) {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </div>
   );

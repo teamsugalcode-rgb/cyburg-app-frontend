@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Pencil, Trash2, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
+import { RefreshButton } from '@/components/ui/refresh-button';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { purchaseOrdersApi } from '@/lib/resources';
@@ -106,12 +107,15 @@ export default function PurchaseOrderDetailPage() {
 
   return (
     <AppShell>
-      <button
-        onClick={() => router.push('/purchasing/purchase-orders')}
-        className="flex items-center gap-1.5 text-sm text-muted hover:text-ink mb-4"
-      >
-        <ArrowLeft size={15} /> Back to Purchase Orders
-      </button>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <button
+          onClick={() => router.push('/purchasing/purchase-orders')}
+          className="flex items-center gap-1.5 text-sm text-muted hover:text-ink"
+        >
+          <ArrowLeft size={15} /> Back to Purchase Orders
+        </button>
+        <RefreshButton iconOnly />
+      </div>
 
       <div className="flex items-start justify-between mb-6 gap-4 flex-wrap">
         <div>

@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, Plus, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { expensesApi } from '@/lib/resources';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
@@ -40,9 +42,9 @@ export default function ExpensesPage() {
   const { ready } = useRequireAuth();
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: expenses, isLoading } = useQuery({
+  const { rows: expenses, isLoading, pagination } = usePagedQuery({
     queryKey: ['expenses'],
-    queryFn: () => expensesApi.list(),
+    queryFn: expensesApi.paged,
     enabled: ready,
   });
 
@@ -64,6 +66,7 @@ export default function ExpensesPage() {
       <PageHeader
         title="Expenses"
         description="Log cash-out transactions such as rent, utilities, and other operating costs."
+        refresh
         action={
           <Link href="/expenses/new" className="btn-accent">
             <Plus size={16} /> New Expense
@@ -87,12 +90,12 @@ export default function ExpensesPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={8} />}
-            {!isLoading && expenses?.length === 0 && (
+            {!isLoading && expenses.length === 0 && (
               <tr>
                 <td colSpan={8} className="text-center text-muted py-8">No expenses recorded yet.</td>
               </tr>
             )}
-            {expenses?.map((e) => (
+            {expenses.map((e) => (
               <tr
                 key={e.id}
                 className="hover:bg-brand-50 cursor-pointer"
@@ -134,6 +137,7 @@ export default function ExpensesPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </AppShell>
   );

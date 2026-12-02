@@ -6,9 +6,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
+import { RefreshButton } from '@/components/ui/refresh-button';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { Modal } from '@/components/ui/modal';
+import { Pagination } from '@/components/ui/pagination';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { useClientPagination } from '@/hooks/use-pagination';
 import { productsApi, productUnitsApi, conversionsApi, stockMovementsApi, brandsApi, categoriesApi } from '@/lib/resources';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 
@@ -24,6 +27,7 @@ export default function ProductDetailPage() {
     queryFn: () => productsApi.get(productId),
     enabled: ready && !!productId,
   });
+  const { pageRows: serialRows, pagination: serialPagination } = useClientPagination(product?.serials, productId, 10);
 
   const [newUnitName, setNewUnitName] = useState('');
   const [conv, setConv] = useState({ fromUnitId: '', multiplier: '' });
@@ -248,9 +252,12 @@ export default function ProductDetailPage() {
 
   return (
     <AppShell>
-      <button onClick={() => router.push('/inventory/products')} className="flex items-center gap-1.5 text-sm text-muted hover:text-ink mb-4">
-        <ArrowLeft size={15} /> Back to Products
-      </button>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <button onClick={() => router.push('/inventory/products')} className="flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+          <ArrowLeft size={15} /> Back to Products
+        </button>
+        <RefreshButton iconOnly />
+      </div>
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
@@ -295,7 +302,7 @@ export default function ProductDetailPage() {
         <h2 className="mb-4 text-sm font-semibold">Serial numbers</h2>
         <ul className="mb-4 space-y-2">
           {(product.serials ?? []).length === 0 && <li className="text-sm text-muted">No serials recorded.</li>}
-          {product.serials?.map((s) => (
+          {serialRows.map((s) => (
             <li key={s.id} className="flex items-center justify-between text-sm border-b border-border pb-2">
               <span>
                 <span className="font-mono">{s.serialNumber}</span>
@@ -311,6 +318,9 @@ export default function ProductDetailPage() {
             </li>
           ))}
         </ul>
+        {(product.serials?.length ?? 0) > serialPagination.pageSize && (
+          <Pagination {...serialPagination} className="-mx-5 mb-4 border-b" />
+        )}
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             className="input"

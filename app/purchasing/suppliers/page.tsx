@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
@@ -9,6 +9,8 @@ import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel
 import { PageHeader } from '@/components/ui/page-header';
 import { Modal } from '@/components/ui/modal';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { suppliersApi } from '@/lib/resources';
 import type { Supplier } from '@/types';
 
@@ -18,9 +20,9 @@ export default function SuppliersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
 
-  const { data: suppliers, isLoading } = useQuery({
+  const { rows: suppliers, isLoading, pagination } = usePagedQuery({
     queryKey: ['suppliers'],
-    queryFn: () => suppliersApi.list(),
+    queryFn: (paging) => suppliersApi.paged(paging),
     enabled: ready,
   });
 
@@ -67,6 +69,7 @@ export default function SuppliersPage() {
       <PageHeader
         title="Suppliers"
         description="Vendors you purchase inventory from."
+        refresh
         action={
           <button className="btn-accent" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> New Supplier
@@ -88,12 +91,12 @@ export default function SuppliersPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={6} />}
-            {!isLoading && suppliers?.length === 0 && (
+            {!isLoading && suppliers.length === 0 && (
               <tr>
                 <td colSpan={6} className="text-center text-muted py-8">No suppliers found.</td>
               </tr>
             )}
-            {suppliers?.map((s) => (
+            {suppliers.map((s) => (
               <tr key={s.id}>
                 <td className="font-medium">{s.name}</td>
                 <td className="text-muted">{s.contactPerson || '—'}</td>
@@ -127,6 +130,7 @@ export default function SuppliersPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="New Supplier">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
@@ -9,10 +9,12 @@ import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel
 import { PageHeader } from '@/components/ui/page-header';
 import { Modal } from '@/components/ui/modal';
 import { useRequireAuth } from '@/hooks/use-require-auth';
-import type { NamedCatalog } from '@/types';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
+import type { NamedCatalog, PageQuery, Paginated } from '@/types';
 
 type CatalogApi = {
-  list: () => Promise<NamedCatalog[]>;
+  paged: (paging: PageQuery) => Promise<Paginated<NamedCatalog>>;
   create: (data: Partial<NamedCatalog>) => Promise<NamedCatalog>;
   update: (id: string, data: Partial<NamedCatalog>) => Promise<NamedCatalog>;
   remove: (id: string) => Promise<{ deactivated?: boolean }>;
@@ -36,9 +38,9 @@ export function NamedCatalogPage({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<NamedCatalog | null>(null);
 
-  const { data: rows, isLoading } = useQuery({
+  const { rows, isLoading, pagination } = usePagedQuery({
     queryKey: [queryKey],
-    queryFn: api.list,
+    queryFn: api.paged,
     enabled: ready,
   });
 
@@ -78,6 +80,7 @@ export function NamedCatalogPage({
       <PageHeader
         title={title}
         description={description}
+        refresh
         action={
           <button className="btn-accent" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> New
@@ -96,14 +99,14 @@ export function NamedCatalogPage({
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={4} />}
-            {!isLoading && rows?.length === 0 && (
+            {!isLoading && rows.length === 0 && (
               <tr>
                 <td colSpan={4} className="py-8 text-center text-muted">
                   None yet.
                 </td>
               </tr>
             )}
-            {rows?.map((row) => (
+            {rows.map((row) => (
               <tr key={row.id}>
                 <td className="font-medium">{row.name}</td>
                 <td className="text-muted">{row.description || '—'}</td>
@@ -131,6 +134,7 @@ export function NamedCatalogPage({
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={`New ${title.slice(0, -1)}`}>
         <CatalogForm onSubmit={(d) => createMutation.mutate(d)} submitting={createMutation.isPending} />

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
+import { RefreshButton } from '@/components/ui/refresh-button';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { PdfButton } from '@/components/ui/pdf-button';
 import { useRequireAuth } from '@/hooks/use-require-auth';
@@ -82,9 +83,12 @@ export default function DeliveryReceiptDetailPage() {
 
   return (
     <AppShell>
-      <button onClick={() => router.push('/deliveries')} className="mb-4 flex items-center gap-1.5 text-sm text-muted hover:text-ink">
-        <ArrowLeft size={15} /> Back to Delivery Receipts
-      </button>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <button onClick={() => router.push('/deliveries')} className="flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+          <ArrowLeft size={15} /> Back to Delivery Receipts
+        </button>
+        <RefreshButton iconOnly />
+      </div>
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>

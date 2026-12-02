@@ -7,7 +7,9 @@ import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
+import { Pagination } from '@/components/ui/pagination';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { useClientPagination } from '@/hooks/use-pagination';
 import { settingsApi } from '@/lib/resources';
 
 export default function SettingsPage() {
@@ -19,6 +21,7 @@ export default function SettingsPage() {
     queryFn: settingsApi.list,
     enabled: ready,
   });
+  const { pageRows, pagination } = useClientPagination<any>(settings);
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [newKey, setNewKey] = useState('');
@@ -39,7 +42,7 @@ export default function SettingsPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Settings" description="System-wide configuration key/value pairs." />
+      <PageHeader title="Settings" description="System-wide configuration key/value pairs." refresh />
 
       <div className="card overflow-x-auto mb-6">
         <table className="table-shell">
@@ -52,7 +55,7 @@ export default function SettingsPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={3} />}
-            {settings?.map((s: any) => (
+            {pageRows.map((s: any) => (
               <tr key={s.id}>
                 <td className="font-mono text-xs text-muted">{s.key}</td>
                 <td>
@@ -76,6 +79,7 @@ export default function SettingsPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
 
       <div className="card p-5">

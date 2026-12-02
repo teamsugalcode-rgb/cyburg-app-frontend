@@ -10,6 +10,8 @@ import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel
 import { PageHeader } from '@/components/ui/page-header';
 import { PdfButton } from '@/components/ui/pdf-button';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { useClientPagination, usePagedQuery } from '@/hooks/use-pagination';
 import { deliveryReceiptsApi } from '@/lib/resources';
 import { exportDeliverySummaryPdf } from '@/lib/pdf-documents';
 import { cn, DR_STATUS_COLORS, formatDateOnly, formatNumber } from '@/lib/utils';
@@ -28,6 +30,7 @@ export default function DeliveriesPage() {
       <PageHeader
         title="Delivery Receipts"
         description="Record goods delivered to customers against completed sales."
+        refresh
         action={
           <Link href="/deliveries/new" className="btn-accent">
             <Plus size={16} /> New Delivery Receipt
@@ -62,7 +65,10 @@ export default function DeliveriesPage() {
 
 function ReceiptsList() {
   const router = useRouter();
-  const { data, isLoading } = useQuery({ queryKey: ['delivery-receipts'], queryFn: () => deliveryReceiptsApi.list() });
+  const { rows: data, isLoading, pagination } = usePagedQuery({
+    queryKey: ['delivery-receipts'],
+    queryFn: deliveryReceiptsApi.paged,
+  });
 
   return (
     <div className="card overflow-x-auto">
@@ -80,14 +86,14 @@ function ReceiptsList() {
         </thead>
         <tbody>
           {isLoading && <LoadingTableRow colSpan={7} />}
-          {!isLoading && data?.length === 0 && (
+          {!isLoading && data.length === 0 && (
             <tr>
               <td colSpan={7} className="py-10 text-center text-sm text-muted">
                 No delivery receipts yet. Create one from a completed sale.
               </td>
             </tr>
           )}
-          {data?.map((dr) => (
+          {data.map((dr) => (
             <tr key={dr.id} className="cursor-pointer hover:bg-brand-50" onClick={() => router.push(`/deliveries/${dr.id}`)}>
               <td className="font-medium text-ink">{dr.drNumber}</td>
               <td className="text-muted">{dr.sale?.saleNumber}</td>
@@ -104,6 +110,7 @@ function ReceiptsList() {
           ))}
         </tbody>
       </table>
+      <Pagination {...pagination} />
     </div>
   );
 }
@@ -118,6 +125,7 @@ function ItemsSummary() {
     queryKey: ['delivery-summary', params],
     queryFn: () => deliveryReceiptsApi.summary(params),
   });
+  const { pageRows, pagination } = useClientPagination(data?.items, params);
 
   return (
     <div>
@@ -184,7 +192,7 @@ function ItemsSummary() {
                 </td>
               </tr>
             )}
-            {data?.items.map((r) => (
+            {pageRows.map((r) => (
               <tr key={`${r.productId}-${r.unit}`}>
                 <td className="font-mono text-xs text-muted">{r.sku}</td>
                 <td className="font-medium">{r.name}</td>
@@ -207,6 +215,7 @@ function ItemsSummary() {
             </tfoot>
           )}
         </table>
+        <Pagination {...pagination} />
       </div>
     </div>
   );

@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, Plus, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { quotationsApi } from '@/lib/resources';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { PdfButton } from '@/components/ui/pdf-button';
@@ -26,9 +28,9 @@ export default function QuotationsPage() {
   const { ready } = useRequireAuth('quotations.manage');
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: quotes, isLoading } = useQuery({
+  const { rows: quotes, isLoading, pagination } = usePagedQuery({
     queryKey: ['quotations'],
-    queryFn: quotationsApi.list,
+    queryFn: quotationsApi.paged,
     enabled: ready,
   });
 
@@ -48,12 +50,13 @@ export default function QuotationsPage() {
       <PageHeader
         title="Quotations"
         description="Quote a customer, then convert the quote into a sale."
+        refresh
         action={
           <div className="flex flex-wrap gap-2">
             <PdfButton
               label="Quotation summary PDF"
-              disabled={!quotes?.length}
-              onExport={() => exportQuotationsSummaryPdf(quotes ?? [])}
+              disabled={pagination.total === 0}
+              onExport={async () => exportQuotationsSummaryPdf(await quotationsApi.list())}
             />
             <Link href="/sales/quotations/new" className="btn-accent">
               <Plus size={16} /> New Quotation
@@ -75,7 +78,12 @@ export default function QuotationsPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={6} />}
-            {quotes?.map((q) => {
+            {!isLoading && quotes.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-muted">No quotations yet.</td>
+              </tr>
+            )}
+            {quotes.map((q) => {
               const canCancel = q.status !== 'CONVERTED' && q.status !== 'CANCELLED';
               return (
                 <tr
@@ -112,6 +120,7 @@ export default function QuotationsPage() {
             })}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </AppShell>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
@@ -9,6 +9,8 @@ import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel
 import { PageHeader } from '@/components/ui/page-header';
 import { Modal } from '@/components/ui/modal';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { customersApi } from '@/lib/resources';
 import type { Customer } from '@/types';
 
@@ -18,9 +20,9 @@ export default function CustomersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
 
-  const { data: customers, isLoading } = useQuery({
+  const { rows: customers, isLoading, pagination } = usePagedQuery({
     queryKey: ['customers'],
-    queryFn: () => customersApi.list(),
+    queryFn: (paging) => customersApi.paged(paging),
     enabled: ready,
   });
 
@@ -60,6 +62,7 @@ export default function CustomersPage() {
       <PageHeader
         title="Customers"
         description="Accounts used on quotations and sales."
+        refresh
         action={
           <button className="btn-accent" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> New Customer
@@ -80,14 +83,14 @@ export default function CustomersPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={6} />}
-            {!isLoading && customers?.length === 0 && (
+            {!isLoading && customers.length === 0 && (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-muted">
                   No customers yet.
                 </td>
               </tr>
             )}
-            {customers?.map((c) => (
+            {customers.map((c) => (
               <tr key={c.id}>
                 <td className="font-medium">{c.name}</td>
                 <td className="text-muted">{c.contactPerson || '—'}</td>
@@ -117,6 +120,7 @@ export default function CustomersPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="New Customer">
         <CustomerForm onSubmit={(d) => createMutation.mutate(d)} submitting={createMutation.isPending} />

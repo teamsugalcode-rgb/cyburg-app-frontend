@@ -2,7 +2,7 @@ import { api } from './api-client';
 import type {
   Product, Supplier, PurchaseOrder, Sale, Expense, StockMovement, DashboardSummary, Role, User, ProductUnit, ProductUnitConversion,
   Permission, ExpenseCategory, ExpensePaymentMethod, NamedCatalog, Customer, Quotation, LowStockAlert, ProductSerial,
-  DeliveryReceipt, DeliverableSale, DeliverySummary, ProductsReport, CustomersReport,
+  DeliveryReceipt, DeliverableSale, DeliverySummary, ProductsReport, CustomersReport, PageQuery, Paginated,
 } from '@/types';
 
 // ---------- Auth ----------
@@ -26,6 +26,8 @@ export const dashboardApi = {
 export const productsApi = {
   list: (search?: string): Promise<Product[]> =>
     api.get('/products', { params: { search } }).then((r) => r.data),
+  paged: (paging: PageQuery, search?: string): Promise<Paginated<Product>> =>
+    api.get('/products', { params: { ...paging, search } }).then((r) => r.data),
   get: (id: string): Promise<Product> => api.get(`/products/${id}`).then((r) => r.data),
   create: (data: Partial<Product> & { baseUnitName?: string }) =>
     api.post('/products', data).then((r) => r.data),
@@ -40,6 +42,8 @@ export const productsApi = {
 
 export const categoriesApi = {
   list: (): Promise<NamedCatalog[]> => api.get('/categories').then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<NamedCatalog>> =>
+    api.get('/categories', { params: paging }).then((r) => r.data),
   create: (data: Partial<NamedCatalog>) => api.post('/categories', data).then((r) => r.data),
   update: (id: string, data: Partial<NamedCatalog>) => api.patch(`/categories/${id}`, data).then((r) => r.data),
   remove: (id: string) => api.delete(`/categories/${id}`).then((r) => r.data),
@@ -47,6 +51,8 @@ export const categoriesApi = {
 
 export const brandsApi = {
   list: (): Promise<NamedCatalog[]> => api.get('/brands').then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<NamedCatalog>> =>
+    api.get('/brands', { params: paging }).then((r) => r.data),
   create: (data: Partial<NamedCatalog>) => api.post('/brands', data).then((r) => r.data),
   update: (id: string, data: Partial<NamedCatalog>) => api.patch(`/brands/${id}`, data).then((r) => r.data),
   remove: (id: string) => api.delete(`/brands/${id}`).then((r) => r.data),
@@ -55,6 +61,8 @@ export const brandsApi = {
 export const customersApi = {
   list: (search?: string): Promise<Customer[]> =>
     api.get('/customers', { params: { search } }).then((r) => r.data),
+  paged: (paging: PageQuery, search?: string): Promise<Paginated<Customer>> =>
+    api.get('/customers', { params: { ...paging, search } }).then((r) => r.data),
   get: (id: string): Promise<Customer> => api.get(`/customers/${id}`).then((r) => r.data),
   create: (data: Partial<Customer>) => api.post('/customers', data).then((r) => r.data),
   update: (id: string, data: Partial<Customer>) => api.patch(`/customers/${id}`, data).then((r) => r.data),
@@ -63,6 +71,8 @@ export const customersApi = {
 
 export const quotationsApi = {
   list: (): Promise<Quotation[]> => api.get('/quotations').then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<Quotation>> =>
+    api.get('/quotations', { params: paging }).then((r) => r.data),
   get: (id: string): Promise<Quotation> => api.get(`/quotations/${id}`).then((r) => r.data),
   create: (data: {
     customerId: string;
@@ -111,6 +121,8 @@ export const conversionsApi = {
 export const suppliersApi = {
   list: (search?: string): Promise<Supplier[]> =>
     api.get('/suppliers', { params: { search } }).then((r) => r.data),
+  paged: (paging: PageQuery, search?: string): Promise<Paginated<Supplier>> =>
+    api.get('/suppliers', { params: { ...paging, search } }).then((r) => r.data),
   get: (id: string): Promise<Supplier> => api.get(`/suppliers/${id}`).then((r) => r.data),
   create: (data: Partial<Supplier>) => api.post('/suppliers', data).then((r) => r.data),
   update: (id: string, data: Partial<Supplier>) => api.patch(`/suppliers/${id}`, data).then((r) => r.data),
@@ -120,6 +132,7 @@ export const suppliersApi = {
 // ---------- Stock ----------
 export const stockApi = {
   list: () => api.get('/stock').then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<any>> => api.get('/stock', { params: paging }).then((r) => r.data),
   value: () => api.get('/stock/value').then((r) => r.data),
 };
 
@@ -127,6 +140,8 @@ export const stockApi = {
 export const stockMovementsApi = {
   list: (params?: { productId?: string; movementType?: string; take?: number }): Promise<StockMovement[]> =>
     api.get('/stock-movements', { params }).then((r) => r.data),
+  paged: (paging: PageQuery, params?: { productId?: string; movementType?: string }): Promise<Paginated<StockMovement>> =>
+    api.get('/stock-movements', { params: { ...params, ...paging } }).then((r) => r.data),
   create: (data: {
     productId: string;
     movementType: 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'RETURN_IN' | 'RETURN_OUT';
@@ -139,6 +154,8 @@ export const stockMovementsApi = {
 // ---------- Purchase Orders ----------
 export const purchaseOrdersApi = {
   list: (): Promise<PurchaseOrder[]> => api.get('/purchase-orders').then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<PurchaseOrder>> =>
+    api.get('/purchase-orders', { params: paging }).then((r) => r.data),
   get: (id: string): Promise<PurchaseOrder> => api.get(`/purchase-orders/${id}`).then((r) => r.data),
   create: (data: {
     supplierId: string;
@@ -161,6 +178,7 @@ export const purchaseOrdersApi = {
 // ---------- Sales ----------
 export const salesApi = {
   list: (): Promise<Sale[]> => api.get('/sales').then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<Sale>> => api.get('/sales', { params: paging }).then((r) => r.data),
   get: (id: string): Promise<Sale> => api.get(`/sales/${id}`).then((r) => r.data),
   create: (data: {
     customerId?: string;
@@ -186,6 +204,8 @@ export const expensesApi = {
     from?: string;
     to?: string;
   }): Promise<Expense[]> => api.get('/expenses', { params }).then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<Expense>> =>
+    api.get('/expenses', { params: paging }).then((r) => r.data),
   get: (id: string): Promise<Expense> => api.get(`/expenses/${id}`).then((r) => r.data),
   create: (data: {
     expenseDate: string;
@@ -215,6 +235,7 @@ export const reportsApi = {
 // ---------- Users & Roles ----------
 export const usersApi = {
   list: (): Promise<User[]> => api.get('/users').then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<User>> => api.get('/users', { params: paging }).then((r) => r.data),
   create: (data: { username: string; email: string; password: string; fullName: string; roleIds?: string[] }) =>
     api.post('/users', data).then((r) => r.data),
   update: (id: string, data: Partial<User> & { roleIds?: string[] }) =>
@@ -255,6 +276,8 @@ export type DeliveryReceiptHeader = {
 export const deliveryReceiptsApi = {
   list: (saleId?: string): Promise<DeliveryReceipt[]> =>
     api.get('/delivery-receipts', { params: { saleId } }).then((r) => r.data),
+  paged: (paging: PageQuery): Promise<Paginated<DeliveryReceipt>> =>
+    api.get('/delivery-receipts', { params: paging }).then((r) => r.data),
   get: (id: string): Promise<DeliveryReceipt> => api.get(`/delivery-receipts/${id}`).then((r) => r.data),
   deliverable: (saleId: string): Promise<DeliverableSale> =>
     api.get(`/delivery-receipts/deliverable/${saleId}`).then((r) => r.data),

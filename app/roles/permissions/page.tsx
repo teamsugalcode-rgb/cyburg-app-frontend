@@ -129,6 +129,7 @@ export default function RolePermissionsPage() {
       <PageHeader
         title="Roles & Permissions"
         description="Create groups and configure which modules each group can access."
+        refresh
       />
 
       <form onSubmit={createGroup} className="card p-5 mb-6 space-y-4">

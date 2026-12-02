@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { Modal } from '@/components/ui/modal';
+import { RefreshButton } from '@/components/ui/refresh-button';
+import { useInfiniteReveal } from '@/hooks/use-pagination';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { customersApi, productsApi, salesApi } from '@/lib/resources';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -76,6 +78,7 @@ export default function PosPage() {
         (p.barcode || '').toLowerCase().includes(q),
     );
   }, [products, search]);
+  const { visible: visibleProducts, hasMore, sentinelRef } = useInfiniteReveal(filtered, search);
 
   const selected = cart.find((l) => l.key === selectedKey) || null;
   const subtotal = cart.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
@@ -213,15 +216,18 @@ export default function PosPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:h-[calc(100vh-8.5rem)] lg:min-h-[560px]">
         {/* Product catalog */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative mb-4">
-            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <input
-              className="input rounded-xl py-2.5 pl-10"
-              placeholder="Search products..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              autoFocus
-            />
+          <div className="mb-4 flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                className="input rounded-xl py-2.5 pl-10"
+                placeholder="Search products..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <RefreshButton iconOnly queryKeys={[['products'], ['customers']]} label="Refresh products" />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -231,7 +237,7 @@ export default function PosPage() {
               <p className="text-sm text-muted">No products found.</p>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-3">
-                {filtered.map((product) => (
+                {visibleProducts.map((product) => (
                   <button
                     key={product.id}
                     type="button"
@@ -244,6 +250,11 @@ export default function PosPage() {
                     </div>
                   </button>
                 ))}
+                {hasMore && (
+                  <div ref={sentinelRef} className="col-span-full flex justify-center py-3 text-xs text-muted">
+                    Loading more…
+                  </div>
+                )}
               </div>
             )}
           </div>

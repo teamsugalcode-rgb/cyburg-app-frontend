@@ -388,3 +388,18 @@ export interface CustomersReport {
   totalRevenue: number;
   customers: CustomerReportRow[];
 }
+
+// ---------- Pagination ----------
+export interface PageQuery {
+  page: number;
+  pageSize: number;
+}
+
+/** Envelope returned by list endpoints when called with `page` / `pageSize`. */
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}

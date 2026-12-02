@@ -54,6 +54,7 @@ function matchNavItem(pathname: string | null): NavItem | undefined {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const activeHref = matchNavItem(pathname)?.href;
   const router = useRouter();
   const { user, clearSession, setSession, hasPermission, _hasHydrated } = useAuthStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -200,7 +201,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-1">
           {visibleNav.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname?.startsWith(href + '/');
+            const active = activeHref === href;
             return (
               <Link
                 key={href}

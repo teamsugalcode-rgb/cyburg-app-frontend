@@ -5,7 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Boxes, PackageSearch, Store, TrendingUp } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
+import { Pagination } from '@/components/ui/pagination';
+import { RefreshButton } from '@/components/ui/refresh-button';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { useClientPagination } from '@/hooks/use-pagination';
 import { dashboardApi, productsApi } from '@/lib/resources';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
 import type { Product } from '@/types';
@@ -69,6 +72,7 @@ export default function DashboardPage() {
   const productsRemainingStock =
     data?.productsRemainingStock ??
     (productsFallback ?? []).filter((p) => p.isActive).map(mapProductToRemainingStock);
+  const { pageRows: stockRows, pagination: stockPagination } = useClientPagination(productsRemainingStock, undefined, 10);
 
   if (!ready) {
     return <AuthLoadingShell />;
@@ -81,10 +85,13 @@ export default function DashboardPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-4xl">Dashboard</h1>
           <p className="mt-1 text-xs text-muted sm:text-sm">Overview of inventory, purchasing, and sales activity.</p>
         </div>
-        <Link href="/pos" className="btn-accent shrink-0">
-          <Store size={16} />
-          POS
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <RefreshButton iconOnly />
+          <Link href="/pos" className="btn-accent">
+            <Store size={16} />
+            POS
+          </Link>
+        </div>
       </div>
 
       {isLoading || !data || (needsProductsFallback && productsLoading) ? (
@@ -116,7 +123,7 @@ export default function DashboardPage() {
               {productsRemainingStock.length === 0 ? (
                 <li className="py-8 text-center text-sm text-muted">No products found.</li>
               ) : (
-                productsRemainingStock.map((p) => (
+                stockRows.map((p) => (
                   <li key={p.productId} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
                     <div className="min-w-0">
                       <div className="truncate font-medium text-ink">{p.name}</div>
@@ -158,7 +165,7 @@ export default function DashboardPage() {
                     </td>
                   </tr>
                 ) : (
-                  productsRemainingStock.map((p) => (
+                  stockRows.map((p) => (
                     <tr key={p.productId}>
                       <td className="font-mono text-xs text-muted">{p.sku}</td>
                       <td className="font-medium text-ink">{p.name}</td>
@@ -180,6 +187,7 @@ export default function DashboardPage() {
               </tbody>
             </table>
             </div>
+            <Pagination {...stockPagination} />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

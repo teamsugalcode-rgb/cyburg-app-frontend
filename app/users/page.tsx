@@ -9,6 +9,8 @@ import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel
 import { PageHeader } from '@/components/ui/page-header';
 import { Modal } from '@/components/ui/modal';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { rolesApi, usersApi } from '@/lib/resources';
 import { useAuthStore } from '@/store/auth-store';
 import type { User } from '@/types';
@@ -21,7 +23,11 @@ export default function UsersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
 
-  const { data: users, isLoading } = useQuery({ queryKey: ['users'], queryFn: usersApi.list, enabled: ready });
+  const { rows: users, isLoading, pagination } = usePagedQuery({
+    queryKey: ['users'],
+    queryFn: usersApi.paged,
+    enabled: ready,
+  });
   const { data: roles } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list, enabled: ready });
 
   const closeCreate = () => setModalOpen(false);
@@ -89,6 +95,7 @@ export default function UsersPage() {
       <PageHeader
         title="Users"
         description="Team members who can access the system, and their roles."
+        refresh
         action={
           <button className="btn-accent" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> New User
@@ -110,10 +117,10 @@ export default function UsersPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={6} />}
-            {!isLoading && users?.length === 0 && (
+            {!isLoading && users.length === 0 && (
               <tr><td colSpan={6} className="text-center text-muted py-8">No users found.</td></tr>
             )}
-            {users?.map((u) => (
+            {users.map((u) => (
               <tr key={u.id}>
                 <td className="font-medium">{u.fullName}</td>
                 <td className="text-muted">{u.username}</td>
@@ -149,6 +156,7 @@ export default function UsersPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
 
       <Modal open={modalOpen} onClose={closeCreate} title="New User">

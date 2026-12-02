@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, Plus, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { salesApi } from '@/lib/resources';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
@@ -21,9 +23,9 @@ export default function SalesPage() {
   const { ready } = useRequireAuth();
   const router = useRouter();
   const qc = useQueryClient();
-  const { data: sales, isLoading } = useQuery({
+  const { rows: sales, isLoading, pagination } = usePagedQuery({
     queryKey: ['sales'],
-    queryFn: salesApi.list,
+    queryFn: salesApi.paged,
     enabled: ready,
   });
 
@@ -46,6 +48,7 @@ export default function SalesPage() {
       <PageHeader
         title="Sales"
         description="Point-of-sale transactions. Stock is deducted immediately on sale."
+        refresh
         action={
           <div className="flex gap-2">
             <Link href="/sales/quotations" className="btn-outline">
@@ -72,7 +75,12 @@ export default function SalesPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={6} />}
-            {sales?.map((s) => (
+            {!isLoading && sales.length === 0 && (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-muted">No sales yet.</td>
+              </tr>
+            )}
+            {sales.map((s) => (
               <tr
                 key={s.id}
                 className="hover:bg-brand-50 cursor-pointer"
@@ -109,6 +117,7 @@ export default function SalesPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
     </AppShell>
   );

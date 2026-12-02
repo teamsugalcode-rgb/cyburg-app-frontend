@@ -131,6 +131,7 @@ export default function UnitsModulePage() {
       <PageHeader
         title="Units & Conversions"
         description="Manage alternate units of measure and how they convert to each product's base unit."
+        refresh
       />
 
       <div className="card p-5 mb-6">

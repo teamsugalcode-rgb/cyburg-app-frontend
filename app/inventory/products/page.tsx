@@ -10,6 +10,8 @@ import { AuthLoadingShell, LoadingTableRow } from '@/components/ui/loading-panel
 import { PageHeader } from '@/components/ui/page-header';
 import { Modal } from '@/components/ui/modal';
 import { useRequireAuth } from '@/hooks/use-require-auth';
+import { Pagination } from '@/components/ui/pagination';
+import { usePagedQuery } from '@/hooks/use-pagination';
 import { brandsApi, categoriesApi, productsApi } from '@/lib/resources';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import type { Product } from '@/types';
@@ -22,9 +24,9 @@ export default function ProductsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
 
-  const { data: products, isLoading } = useQuery({
+  const { rows: products, isLoading, pagination } = usePagedQuery({
     queryKey: ['products', search],
-    queryFn: () => productsApi.list(search || undefined),
+    queryFn: (paging) => productsApi.paged(paging, search || undefined),
     enabled: ready,
   });
 
@@ -71,6 +73,7 @@ export default function ProductsPage() {
       <PageHeader
         title="Products"
         description="Master catalog of items tracked in inventory."
+        refresh
         action={
           <button className="btn-accent" onClick={() => setModalOpen(true)}>
             <Plus size={16} /> New Product
@@ -105,14 +108,14 @@ export default function ProductsPage() {
           </thead>
           <tbody>
             {isLoading && <LoadingTableRow colSpan={9} />}
-            {!isLoading && products?.length === 0 && (
+            {!isLoading && products.length === 0 && (
               <tr>
                 <td colSpan={9} className="text-center text-muted py-8">
                   No products found.
                 </td>
               </tr>
             )}
-            {products?.map((p: Product) => (
+            {products.map((p: Product) => (
               <tr
                 key={p.id}
                 className="hover:bg-brand-50 cursor-pointer"
@@ -153,6 +156,7 @@ export default function ProductsPage() {
             ))}
           </tbody>
         </table>
+        <Pagination {...pagination} />
       </div>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="New Product">
