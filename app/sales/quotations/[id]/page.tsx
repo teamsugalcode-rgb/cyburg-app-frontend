@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ShoppingCart, XCircle } from 'lucide-react';
+import { ArrowLeft, Pencil, ShoppingCart, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AppShell } from '@/components/layout/app-shell';
 import { RefreshButton } from '@/components/ui/refresh-button';
@@ -102,6 +102,18 @@ export default function QuotationDetailPage() {
   }
 
   const canAct = quote.status !== 'CONVERTED' && quote.status !== 'CANCELLED';
+  const subtotal = quote.items.reduce((s, i) => s + Number(i.lineTotal), 0);
+  const discount = Number(quote.discount ?? 0);
+  const terms = (
+    [
+      ['Project description', quote.projectDescription],
+      ['Delivery leadtime', quote.deliveryLeadtime],
+      ['Payment terms', quote.paymentTerms],
+      ['Inclusions', quote.inclusions],
+      ['Others', quote.otherTerms],
+      ['Note', quote.remarks],
+    ] as Array<[string, string | null | undefined]>
+  ).filter((t): t is [string, string] => !!t[1]);
 
   return (
     <AppShell>
@@ -126,6 +138,9 @@ export default function QuotationDetailPage() {
           <PdfButton onExport={() => exportQuotationPdf(quote)} label="Download PDF" />
           {canAct && (
             <>
+            <button className="btn-outline" onClick={() => router.push(`/sales/quotations/${id}/edit`)}>
+              <Pencil size={15} /> Edit
+            </button>
             {quote.status === 'DRAFT' && (
               <button className="btn-outline" onClick={() => statusMutation.mutate('SENT')}>
                 Mark sent
@@ -200,6 +215,7 @@ export default function QuotationDetailPage() {
           <thead>
             <tr>
               <th>Product</th>
+              <th>Availability</th>
               <th>Unit</th>
               <th className="text-right">Qty</th>
               <th className="text-right">Unit Price</th>
@@ -212,7 +228,9 @@ export default function QuotationDetailPage() {
                 <td>
                   <div className="font-medium">{item.product?.name}</div>
                   <div className="text-xs text-muted">{item.product?.sku}</div>
+                  {item.description && <div className="mt-1 whitespace-pre-line text-xs text-muted">{item.description}</div>}
                 </td>
+                <td className="text-muted">{item.availability || '-'}</td>
                 <td className="text-muted">{item.unit?.unitName}</td>
                 <td className="text-right text-muted">{formatNumber(item.quantity)}</td>
                 <td className="text-right text-muted">{formatCurrency(item.unitPrice)}</td>
@@ -221,8 +239,24 @@ export default function QuotationDetailPage() {
             ))}
           </tbody>
           <tfoot>
+            {discount > 0 && (
+              <>
+                <tr>
+                  <td colSpan={5} className="px-4 pt-3 text-right text-sm text-muted">
+                    Subtotal
+                  </td>
+                  <td className="px-4 pt-3 text-right text-sm">{formatCurrency(subtotal)}</td>
+                </tr>
+                <tr>
+                  <td colSpan={5} className="px-4 pt-1 text-right text-sm text-muted">
+                    Discount
+                  </td>
+                  <td className="px-4 pt-1 text-right text-sm">- {formatCurrency(discount)}</td>
+                </tr>
+              </>
+            )}
             <tr>
-              <td colSpan={4} className="px-4 pb-4 pt-3 text-right text-sm font-semibold">
+              <td colSpan={5} className="px-4 pb-4 pt-3 text-right text-sm font-semibold">
                 Total
               </td>
               <td className="px-4 pb-4 pt-3 text-right text-sm font-semibold">{formatCurrency(quote.totalAmount)}</td>
@@ -230,6 +264,20 @@ export default function QuotationDetailPage() {
           </tfoot>
         </table>
       </div>
+
+      {terms.length > 0 && (
+        <div className="card mt-6 p-5">
+          <h2 className="mb-3 text-sm font-semibold">Special Notes and Instructions</h2>
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
+            {terms.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-muted">{label}</dt>
+                <dd className="whitespace-pre-line">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
     </AppShell>
   );
 }
