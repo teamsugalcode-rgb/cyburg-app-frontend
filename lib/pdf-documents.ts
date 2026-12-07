@@ -27,81 +27,8 @@ function qtyByUnit(lines: Array<{ quantity: number | string; unit?: { unitName: 
 
 // ---------- Quotation ----------
 
-export function exportQuotationPdf(quote: Quotation) {
-  const c = quote.customer;
-  const subtotal = quote.items.reduce((s, i) => s + Number(i.lineTotal), 0);
-
-  return exportDocumentPdf({
-    title: 'Quotation',
-    number: quote.quoteNumber,
-    date: pdfDate(quote.createdAt),
-    filename: `${quote.quoteNumber}`,
-    blocks: [
-      {
-        heading: 'Quotation for',
-        lines: [
-          { label: 'Customer', value: c?.name ?? '-' },
-          { label: 'Contact', value: c?.contactPerson ?? '' },
-          { label: 'Phone', value: c?.phone ?? '' },
-          { label: 'Email', value: c?.email ?? '' },
-          { label: 'Address', value: c?.address ?? '' },
-        ],
-      },
-      {
-        heading: 'Quotation details',
-        lines: [
-          { label: 'Quote no.', value: quote.quoteNumber },
-          { label: 'Date', value: pdfDate(quote.createdAt) },
-          { label: 'Valid until', value: quote.validUntil ? pdfDate(quote.validUntil) : 'Upon confirmation' },
-          { label: 'Status', value: QUOTE_STATUS[quote.status] },
-          { label: 'Prepared by', value: quote.createdBy?.fullName ?? '' },
-        ],
-      },
-    ],
-    stats: [
-      { label: 'Line items', value: String(quote.items.length) },
-      { label: 'Total quantity', value: qtyByUnit(quote.items) || '0' },
-      { label: 'Quotation total', value: pdfMoney(quote.totalAmount) },
-    ],
-    items: {
-      heading: 'Quotation summary',
-      columns: [
-        { header: '#', align: 'center', width: 9 },
-        { header: 'Product' },
-        { header: 'Unit', width: 20 },
-        { header: 'Qty', align: 'right', width: 18 },
-        { header: 'Unit price', align: 'right', width: 32 },
-        { header: 'Amount', align: 'right', width: 34 },
-      ],
-      rows: quote.items.map((i, idx) => [
-        idx + 1,
-        [i.product?.name, i.product?.sku].filter(Boolean).join('\n'),
-        i.unit?.unitName,
-        pdfNumber(i.quantity),
-        pdfMoney(i.unitPrice),
-        pdfMoney(i.lineTotal),
-      ]),
-    },
-    totals: [
-      { label: 'Subtotal', value: pdfMoney(subtotal) },
-      { label: 'Total amount', value: pdfMoney(quote.totalAmount) },
-    ],
-    notes: [
-      { label: 'Remarks', text: quote.remarks },
-      {
-        label: 'Terms',
-        text:
-          'Prices are quoted in Philippine Peso. Stock availability is subject to confirmation at the time of order. ' +
-          (quote.validUntil ? `This quotation is valid until ${pdfDate(quote.validUntil)}.` : ''),
-      },
-    ],
-    signatures: [
-      { label: 'Prepared by', name: quote.createdBy?.fullName },
-      { label: 'Approved by' },
-      { label: 'Customer conforme (signature)' },
-    ],
-  });
-}
+/** The single-quotation PDF follows the company's paper form; see pdf-quotation.ts. */
+export { exportQuotationPdf } from './pdf-quotation';
 
 export function exportQuotationsSummaryPdf(quotes: Quotation[]) {
   const byStatus = (s: Quotation['status']) => quotes.filter((q) => q.status === s);

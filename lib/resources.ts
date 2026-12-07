@@ -69,25 +69,42 @@ export const customersApi = {
   remove: (id: string) => api.delete(`/customers/${id}`).then((r) => r.data),
 };
 
+export type QuotationItemInput = {
+  productId: string;
+  unitId: string;
+  quantity: number;
+  unitPrice: number;
+  description?: string;
+  availability?: string;
+};
+
+export type QuotationTermsInput = {
+  remarks?: string;
+  projectDescription?: string;
+  discount?: number;
+  deliveryLeadtime?: string;
+  paymentTerms?: string;
+  inclusions?: string;
+  otherTerms?: string;
+};
+
 export const quotationsApi = {
   list: (): Promise<Quotation[]> => api.get('/quotations').then((r) => r.data),
   paged: (paging: PageQuery): Promise<Paginated<Quotation>> =>
     api.get('/quotations', { params: paging }).then((r) => r.data),
   get: (id: string): Promise<Quotation> => api.get(`/quotations/${id}`).then((r) => r.data),
-  create: (data: {
+  create: (data: QuotationTermsInput & {
     customerId: string;
     validUntil?: string;
-    remarks?: string;
-    items: Array<{ productId: string; unitId: string; quantity: number; unitPrice: number }>;
+    items: QuotationItemInput[];
   }) => api.post('/quotations', data).then((r) => r.data),
   update: (
     id: string,
-    data: {
+    data: QuotationTermsInput & {
       customerId?: string;
       validUntil?: string | null;
-      remarks?: string;
       status?: Quotation['status'];
-      items?: Array<{ productId: string; unitId: string; quantity: number; unitPrice: number }>;
+      items?: QuotationItemInput[];
     },
   ) => api.patch(`/quotations/${id}`, data).then((r) => r.data),
   convert: (id: string, serials?: Array<{ productId: string; serialIds: string[] }>): Promise<Sale> =>

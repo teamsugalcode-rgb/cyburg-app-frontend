@@ -154,6 +154,10 @@ export interface QuotationItem {
   quantity: string;
   unitPrice: string;
   lineTotal: string;
+  /** Extra specification lines printed under the product name. */
+  description?: string | null;
+  /** e.g. "S" (stock), "N/A" (not available). */
+  availability?: string | null;
   product?: Product;
   unit?: ProductUnit;
 }
@@ -164,8 +168,16 @@ export interface Quotation {
   customerId: string;
   status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'CONVERTED' | 'CANCELLED';
   validUntil?: string | null;
+  /** Net of discount. */
   totalAmount: string;
+  discount?: string | null;
+  /** Printed as the "Note" on the quotation PDF. */
   remarks?: string | null;
+  projectDescription?: string | null;
+  deliveryLeadtime?: string | null;
+  paymentTerms?: string | null;
+  inclusions?: string | null;
+  otherTerms?: string | null;
   createdAt: string;
   customer?: Customer;
   createdBy?: { fullName: string } | null;

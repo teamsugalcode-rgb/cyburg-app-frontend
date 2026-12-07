@@ -98,7 +98,7 @@ function loadLogo() {
   return logoCache;
 }
 
-async function loadLibs() {
+export async function loadLibs() {
   const [{ jsPDF }, autoTableModule] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   return { jsPDF, autoTable: autoTableModule.default };
 }
