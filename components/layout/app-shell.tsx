@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Package, Boxes, Ruler, Truck, ClipboardList, ShoppingCart,
   Store, BarChart3, Users, Settings, LogOut, Menu, X, Wallet, KeyRound, ChevronDown,
-  Tags, Award, Contact, FileText, PackageCheck,
+  Tags, Award, Contact, FileText, PackageCheck, Percent,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/auth-store';
@@ -32,6 +32,7 @@ const NAV: NavItem[] = [
   { href: '/inventory/brands', label: 'Brands', icon: Award, permission: 'products.manage' },
   { href: '/inventory/units', label: 'Units & Conversions', icon: Ruler, permission: 'products.manage' },
   { href: '/inventory/stock', label: 'Stock', icon: Boxes, permission: 'stock.manage' },
+  { href: '/inventory/stock-levels', label: 'Stock Percentage', icon: Percent },
   { href: '/purchasing/suppliers', label: 'Suppliers', icon: Truck, permission: 'suppliers.manage' },
   { href: '/purchasing/purchase-orders', label: 'Purchase Orders', icon: ClipboardList, permission: 'purchase_orders.manage' },
   { href: '/customers', label: 'Customers', icon: Contact, permission: 'customers.manage' },

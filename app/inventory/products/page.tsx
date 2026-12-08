@@ -15,6 +15,8 @@ import { usePagedQuery } from '@/hooks/use-pagination';
 import { brandsApi, categoriesApi, productsApi } from '@/lib/resources';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import type { Product } from '@/types';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportInventoryPdf } from '@/lib/pdf-documents';
 
 export default function ProductsPage() {
   const { ready } = useRequireAuth();
@@ -75,9 +77,12 @@ export default function ProductsPage() {
         description="Master catalog of items tracked in inventory."
         refresh
         action={
-          <button className="btn-accent" onClick={() => setModalOpen(true)}>
-            <Plus size={16} /> New Product
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <PdfButton label="Inventory PDF" onExport={async () => exportInventoryPdf(await productsApi.list())} />
+            <button className="btn-accent" onClick={() => setModalOpen(true)}>
+              <Plus size={16} /> New Product
+            </button>
+          </div>
         }
       />
 

@@ -1,5 +1,6 @@
-import type { DeliveryReceipt, DeliverySummary, Quotation } from '@/types';
+import type { Customer, DeliveryReceipt, DeliverySummary, Product, PurchaseOrder, Quotation, Sale } from '@/types';
 import { exportDocumentPdf, exportReportPdf, fileStamp, pdfDate, pdfMoney, pdfNumber } from './pdf';
+import { formatPercent, LOW_THRESHOLD, STOCK_LEVEL_LABELS, toStockLevelRows, type StockLevel, type StockLevelRow } from './stock-levels';
 
 const QUOTE_STATUS: Record<Quotation['status'], string> = {
   DRAFT: 'Draft',
@@ -214,6 +215,408 @@ export function exportDeliverySummaryPdf(
           pdfNumber(summary.totalQuantity),
         ],
         emptyText: 'No delivered items in this period.',
+      },
+    ],
+  });
+}
+
+// ---------- Sales monitoring ----------
+
+type DateRange = { from?: string; to?: string };
+
+function rangeText(range: DateRange) {
+  if (!range.from && !range.to) return 'All dates';
+  return `${range.from ? pdfDate(range.from) : 'Start'} to ${range.to ? pdfDate(range.to) : 'today'}`;
+}
+
+/** Local calendar day, e.g. "2026-12-08", used to group sales per day. */
+function dayKey(value: string) {
+  const d = new Date(value);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Keeps sales whose date falls inside [from, to] (both inclusive, local days). */
+export function filterSalesByRange(sales: Sale[], range: DateRange) {
+  return sales.filter((s) => {
+    const day = dayKey(s.createdAt);
+    return (!range.from || day >= range.from) && (!range.to || day <= range.to);
+  });
+}
+
+export function exportSalesMonitoringPdf(allSales: Sale[], range: DateRange = {}) {
+  const sales = filterSalesByRange(allSales, range).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const completed = sales.filter((s) => s.status === 'COMPLETED');
+  const cancelled = sales.filter((s) => s.status === 'CANCELLED');
+  const sum = (list: Sale[]) => list.reduce((t, s) => t + Number(s.totalAmount), 0);
+  const revenue = sum(completed);
+  const period = rangeText(range);
+
+  const days = new Map<string, { completed: number; cancelled: number; revenue: number }>();
+  for (const s of sales) {
+    const k = dayKey(s.createdAt);
+    const d = days.get(k) ?? { completed: 0, cancelled: 0, revenue: 0 };
+    if (s.status === 'COMPLETED') {
+      d.completed += 1;
+      d.revenue += Number(s.totalAmount);
+    } else {
+      d.cancelled += 1;
+    }
+    days.set(k, d);
+  }
+
+  const customers = new Map<string, { count: number; revenue: number }>();
+  for (const s of completed) {
+    const name = s.customer?.name || s.customerName || 'Walk-in';
+    const c = customers.get(name) ?? { count: 0, revenue: 0 };
+    c.count += 1;
+    c.revenue += Number(s.totalAmount);
+    customers.set(name, c);
+  }
+  const topCustomers = Array.from(customers.entries()).sort((a, b) => b[1].revenue - a[1].revenue);
+
+  return exportReportPdf({
+    title: 'Sales Monitoring Summary',
+    subtitle: period,
+    filename: `sales-monitoring-${fileStamp()}`,
+    sections: [
+      {
+        heading: 'Overview',
+        description: `Period: ${period}. Revenue counts completed sales only.`,
+        stats: [
+          { label: 'Completed sales', value: String(completed.length) },
+          { label: 'Revenue', value: pdfMoney(revenue) },
+          { label: 'Average sale', value: pdfMoney(completed.length ? revenue / completed.length : 0) },
+          { label: 'Cancelled', value: `${cancelled.length} | ${pdfMoney(sum(cancelled))}` },
+        ],
+        columns: [
+          { header: 'Date' },
+          { header: 'Completed', align: 'right', width: 26 },
+          { header: 'Cancelled', align: 'right', width: 26 },
+          { header: 'Revenue', align: 'right', width: 40 },
+        ],
+        rows: Array.from(days.entries())
+          .sort((a, b) => b[0].localeCompare(a[0]))
+          .map(([day, d]) => [pdfDate(`${day}T00:00:00`), d.completed, d.cancelled, pdfMoney(d.revenue)]),
+        foot: ['Total', completed.length, cancelled.length, pdfMoney(revenue)],
+        emptyText: 'No sales in this period.',
+      },
+      {
+        heading: 'Sales by customer',
+        columns: [
+          { header: 'Customer' },
+          { header: 'Sales', align: 'right', width: 20 },
+          { header: 'Share', align: 'right', width: 22 },
+          { header: 'Revenue', align: 'right', width: 40 },
+        ],
+        rows: topCustomers.map(([name, c]) => [
+          name,
+          c.count,
+          revenue ? `${((c.revenue / revenue) * 100).toFixed(1)}%` : '-',
+          pdfMoney(c.revenue),
+        ]),
+        foot: ['Total', completed.length, revenue ? '100%' : '-', pdfMoney(revenue)],
+        emptyText: 'No completed sales in this period.',
+      },
+      {
+        heading: 'Sales transactions',
+        columns: [
+          { header: 'Sale no.', width: 32 },
+          { header: 'Customer' },
+          { header: 'Date', width: 38 },
+          { header: 'Status', width: 24 },
+          { header: 'Items', align: 'right', width: 14 },
+          { header: 'Total', align: 'right', width: 32 },
+        ],
+        rows: sales.map((s) => [
+          s.saleNumber,
+          s.customer?.name || s.customerName || 'Walk-in',
+          pdfDate(s.createdAt, true),
+          s.status === 'COMPLETED' ? 'Completed' : 'Cancelled',
+          s.items?.length ?? 0,
+          pdfMoney(s.totalAmount),
+        ]),
+        foot: ['', '', '', '', 'Completed', pdfMoney(revenue)],
+        emptyText: 'No sales in this period.',
+      },
+    ],
+  });
+}
+
+// ---------- Inventory ----------
+
+export function exportInventoryPdf(products: Product[]) {
+  const levels = new Map(toStockLevelRows(products).map((r) => [r.productId, r]));
+  const sorted = [...products].sort((a, b) => a.name.localeCompare(b.name));
+  const value = (p: Product) => Number(p.stock?.baseOnHand ?? 0) * Number(p.costPrice);
+  const totalValue = sorted.reduce((t, p) => t + value(p), 0);
+  const rowsAll = Array.from(levels.values());
+
+  return exportReportPdf({
+    title: 'Inventory Report',
+    subtitle: `${products.length} products`,
+    filename: `inventory-${fileStamp()}`,
+    orientation: 'landscape',
+    sections: [
+      {
+        heading: 'Inventory on hand',
+        description:
+          'On-hand quantity in each product\'s base unit, valued at cost. Stock % = on hand / minimum stock; at or below 100% needs re-ordering.',
+        stats: [
+          { label: 'Products', value: `${products.length} (${rowsAll.length} active)` },
+          { label: 'Stock value', value: pdfMoney(totalValue) },
+          { label: 'Needs ordering', value: String(rowsAll.filter((r) => r.needsOrder).length) },
+          { label: 'Out of stock', value: String(rowsAll.filter((r) => r.level === 'OUT').length) },
+        ],
+        columns: [
+          { header: 'SKU', width: 28 },
+          { header: 'Product' },
+          { header: 'Category', width: 28 },
+          { header: 'Brand', width: 26 },
+          { header: 'On hand', align: 'right', width: 26 },
+          { header: 'Min', align: 'right', width: 16 },
+          { header: 'Stock %', align: 'right', width: 18 },
+          { header: 'Cost', align: 'right', width: 28 },
+          { header: 'Stock value', align: 'right', width: 32 },
+          { header: 'Status', width: 26 },
+        ],
+        rows: sorted.map((p) => {
+          const lvl = levels.get(p.id);
+          return [
+            p.sku,
+            p.name,
+            p.category?.name ?? '-',
+            p.brand?.name ?? '-',
+            `${pdfNumber(p.stock?.baseOnHand ?? 0)} ${p.baseUnit?.unitName ?? ''}`,
+            pdfNumber(p.minimumStock),
+            lvl ? formatPercent(lvl.percent) : '-',
+            pdfMoney(p.costPrice),
+            pdfMoney(value(p)),
+            lvl ? STOCK_LEVEL_LABELS[lvl.level] : 'Inactive',
+          ];
+        }),
+        foot: ['', 'Total', '', '', '', '', '', '', pdfMoney(totalValue), ''],
+        emptyText: 'No products.',
+      },
+    ],
+  });
+}
+
+// ---------- Stock percentage ----------
+
+export function exportStockLevelsPdf(rows: StockLevelRow[], filterLabel = 'All products') {
+  const count = (l: StockLevel) => rows.filter((r) => r.level === l).length;
+  const needsOrder = rows.filter((r) => r.needsOrder);
+
+  return exportReportPdf({
+    title: 'Stock Percentage',
+    subtitle: filterLabel,
+    filename: `stock-percentage-${fileStamp()}`,
+    orientation: 'landscape',
+    sections: [
+      {
+        heading: 'Stock level by product',
+        description: `Stock % = on hand / minimum stock x 100. Critical: 100% or below (order now). Low: up to ${LOW_THRESHOLD}%. Showing: ${filterLabel}.`,
+        stats: [
+          { label: 'Needs ordering', value: String(needsOrder.length) },
+          { label: 'Out of stock', value: String(count('OUT')) },
+          { label: `Low (<= ${LOW_THRESHOLD}%)`, value: String(count('LOW')) },
+          { label: 'Healthy', value: String(count('HEALTHY')) },
+        ],
+        columns: [
+          { header: 'SKU', width: 30 },
+          { header: 'Product' },
+          { header: 'Category', width: 30 },
+          { header: 'Unit', width: 18 },
+          { header: 'On hand', align: 'right', width: 22 },
+          { header: 'Minimum', align: 'right', width: 22 },
+          { header: 'Stock %', align: 'right', width: 20 },
+          { header: 'Short by', align: 'right', width: 22 },
+          { header: 'Status', width: 30 },
+        ],
+        rows: rows.map((r) => [
+          r.sku,
+          r.name,
+          r.category ?? '-',
+          r.unit ?? '',
+          pdfNumber(r.onHand),
+          pdfNumber(r.minimumStock),
+          formatPercent(r.percent),
+          r.shortfall > 0 ? pdfNumber(r.shortfall) : '-',
+          STOCK_LEVEL_LABELS[r.level],
+        ]),
+        emptyText: 'No products match this filter.',
+      },
+    ],
+  });
+}
+
+// ---------- Customers ----------
+
+export function exportCustomerListPdf(customers: Customer[]) {
+  const sorted = [...customers].sort((a, b) => a.name.localeCompare(b.name));
+  const active = sorted.filter((c) => c.isActive).length;
+
+  return exportReportPdf({
+    title: 'Customer List',
+    subtitle: `${customers.length} customers`,
+    filename: `customer-list-${fileStamp()}`,
+    orientation: 'landscape',
+    sections: [
+      {
+        heading: 'Customers',
+        stats: [
+          { label: 'Customers', value: String(sorted.length) },
+          { label: 'Active', value: String(active) },
+          { label: 'Inactive', value: String(sorted.length - active) },
+        ],
+        columns: [
+          { header: '#', align: 'center', width: 10 },
+          { header: 'Customer', width: 50 },
+          { header: 'Contact person', width: 38 },
+          { header: 'Phone', width: 32 },
+          { header: 'Email', width: 50 },
+          { header: 'Address' },
+          { header: 'Status', width: 20 },
+        ],
+        rows: sorted.map((c, i) => [
+          i + 1,
+          c.name,
+          c.contactPerson ?? '-',
+          c.phone ?? '-',
+          c.email ?? '-',
+          c.address ?? '-',
+          c.isActive ? 'Active' : 'Inactive',
+        ]),
+        emptyText: 'No customers.',
+      },
+    ],
+  });
+}
+
+// ---------- Purchase orders ----------
+
+const PO_STATUS: Record<PurchaseOrder['status'], string> = {
+  DRAFT: 'Draft',
+  RECEIVED: 'Received',
+  CANCELLED: 'Cancelled',
+};
+
+export function exportPurchaseOrderPdf(po: PurchaseOrder) {
+  const s = po.supplier;
+  return exportDocumentPdf({
+    title: 'Purchase Order',
+    number: po.poNumber,
+    date: pdfDate(po.createdAt),
+    filename: po.poNumber,
+    blocks: [
+      {
+        heading: 'Supplier',
+        lines: [
+          { label: 'Name', value: s?.name ?? '' },
+          { label: 'Contact', value: s?.contactPerson ?? '' },
+          { label: 'Phone', value: s?.phone ?? '' },
+          { label: 'Email', value: s?.email ?? '' },
+          { label: 'Address', value: s?.address ?? '' },
+        ],
+      },
+      {
+        heading: 'Order details',
+        lines: [
+          { label: 'PO no.', value: po.poNumber },
+          { label: 'Order date', value: pdfDate(po.createdAt) },
+          { label: 'Status', value: PO_STATUS[po.status] },
+          { label: 'Received', value: po.receivedAt ? pdfDate(po.receivedAt) : '-' },
+          { label: 'Prepared by', value: po.createdBy?.fullName ?? '' },
+        ],
+      },
+    ],
+    items: {
+      heading: 'Items ordered',
+      columns: [
+        { header: '#', align: 'center', width: 9 },
+        { header: 'SKU', width: 28 },
+        { header: 'Description' },
+        { header: 'Unit', width: 18 },
+        { header: 'Qty', align: 'right', width: 18 },
+        { header: 'Unit cost', align: 'right', width: 30 },
+        { header: 'Amount', align: 'right', width: 32 },
+      ],
+      rows: po.items.map((i, idx) => [
+        idx + 1,
+        i.product?.sku,
+        i.product?.name,
+        i.unit?.unitName,
+        pdfNumber(i.quantity),
+        pdfMoney(i.unitCost),
+        pdfMoney(i.lineTotal),
+      ]),
+    },
+    totals: [
+      { label: 'Line items', value: String(po.items.length) },
+      { label: 'Total quantity', value: qtyByUnit(po.items) || '0' },
+      { label: 'TOTAL', value: pdfMoney(po.totalAmount) },
+    ],
+    notes: [{ label: 'Remarks', text: po.remarks }],
+    signatures: [
+      { label: 'Prepared by', name: po.createdBy?.fullName },
+      { label: 'Approved by' },
+      { label: "Supplier's conforme (signature over printed name)" },
+    ],
+  });
+}
+
+export function exportPurchaseOrdersSummaryPdf(pos: PurchaseOrder[]) {
+  const byStatus = (st: PurchaseOrder['status']) => pos.filter((p) => p.status === st);
+  const sum = (list: PurchaseOrder[]) => list.reduce((t, p) => t + Number(p.totalAmount), 0);
+  const sorted = [...pos].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  return exportReportPdf({
+    title: 'Purchase Order Summary',
+    subtitle: `${pos.length} purchase orders`,
+    filename: `purchase-order-summary-${fileStamp()}`,
+    sections: [
+      {
+        heading: 'Overview',
+        stats: [
+          { label: 'Purchase orders', value: String(pos.length) },
+          { label: 'Open (draft)', value: `${byStatus('DRAFT').length} | ${pdfMoney(sum(byStatus('DRAFT')))}` },
+          { label: 'Received', value: `${byStatus('RECEIVED').length} | ${pdfMoney(sum(byStatus('RECEIVED')))}` },
+          { label: 'Cancelled', value: String(byStatus('CANCELLED').length) },
+        ],
+        columns: [
+          { header: 'Status' },
+          { header: 'Count', align: 'right' },
+          { header: 'Total value', align: 'right' },
+        ],
+        rows: (Object.keys(PO_STATUS) as PurchaseOrder['status'][]).map((st) => [
+          PO_STATUS[st],
+          byStatus(st).length,
+          pdfMoney(sum(byStatus(st))),
+        ]),
+        foot: ['All', pos.length, pdfMoney(sum(pos))],
+      },
+      {
+        heading: 'Purchase orders',
+        columns: [
+          { header: 'PO no.', width: 34 },
+          { header: 'Supplier' },
+          { header: 'Date', width: 28 },
+          { header: 'Received', width: 28 },
+          { header: 'Status', width: 22 },
+          { header: 'Items', align: 'right', width: 14 },
+          { header: 'Total', align: 'right', width: 32 },
+        ],
+        rows: sorted.map((p) => [
+          p.poNumber,
+          p.supplier?.name,
+          pdfDate(p.createdAt),
+          p.receivedAt ? pdfDate(p.receivedAt) : '-',
+          PO_STATUS[p.status],
+          p.items?.length ?? 0,
+          pdfMoney(p.totalAmount),
+        ]),
+        foot: ['', '', '', '', '', 'Total', pdfMoney(sum(pos))],
       },
     ],
   });

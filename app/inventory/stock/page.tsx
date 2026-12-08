@@ -6,7 +6,11 @@ import { PageHeader } from '@/components/ui/page-header';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { Pagination } from '@/components/ui/pagination';
 import { usePagedQuery } from '@/hooks/use-pagination';
-import { stockApi, stockMovementsApi } from '@/lib/resources';
+import Link from 'next/link';
+import { Percent } from 'lucide-react';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportInventoryPdf } from '@/lib/pdf-documents';
+import { productsApi, stockApi, stockMovementsApi } from '@/lib/resources';
 import { formatDate, formatNumber } from '@/lib/utils';
 
 const TYPE_COLORS: Record<string, string> = {
@@ -47,7 +51,19 @@ export default function StockPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Stock" description="Current on-hand levels and the inventory movement ledger." refresh />
+      <PageHeader
+        title="Stock"
+        description="Current on-hand levels and the inventory movement ledger."
+        refresh
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link href="/inventory/stock-levels" className="btn-outline">
+              <Percent size={15} /> Stock Percentage
+            </Link>
+            <PdfButton label="Inventory PDF" onExport={async () => exportInventoryPdf(await productsApi.list())} />
+          </div>
+        }
+      />
 
       <div className="card overflow-x-auto mb-8">
         <table className="table-shell">

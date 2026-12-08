@@ -13,6 +13,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { usePagedQuery } from '@/hooks/use-pagination';
 import { purchaseOrdersApi } from '@/lib/resources';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportPurchaseOrdersSummaryPdf } from '@/lib/pdf-documents';
 
 const STATUS_COLORS: Record<string, string> = {
   DRAFT: 'bg-amber-100 text-amber-700',
@@ -55,9 +57,16 @@ export default function PurchaseOrdersPage() {
         description="Create draft orders, then receive them to add stock."
         refresh
         action={
-          <Link href="/purchasing/purchase-orders/new" className="btn-accent">
-            <Plus size={16} /> New Purchase Order
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <PdfButton
+              label="PO summary PDF"
+              disabled={pagination.total === 0}
+              onExport={async () => exportPurchaseOrdersSummaryPdf(await purchaseOrdersApi.list())}
+            />
+            <Link href="/purchasing/purchase-orders/new" className="btn-accent">
+              <Plus size={16} /> New Purchase Order
+            </Link>
+          </div>
         }
       />
 

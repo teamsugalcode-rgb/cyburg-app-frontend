@@ -13,6 +13,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { usePagedQuery } from '@/hooks/use-pagination';
 import { customersApi } from '@/lib/resources';
 import type { Customer } from '@/types';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportCustomerListPdf } from '@/lib/pdf-documents';
 
 export default function CustomersPage() {
   const { ready } = useRequireAuth('customers.manage');
@@ -64,9 +66,16 @@ export default function CustomersPage() {
         description="Accounts used on quotations and sales."
         refresh
         action={
-          <button className="btn-accent" onClick={() => setModalOpen(true)}>
-            <Plus size={16} /> New Customer
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <PdfButton
+              label="Customer list PDF"
+              disabled={pagination.total === 0}
+              onExport={async () => exportCustomerListPdf(await customersApi.list())}
+            />
+            <button className="btn-accent" onClick={() => setModalOpen(true)}>
+              <Plus size={16} /> New Customer
+            </button>
+          </div>
         }
       />
       <div className="card overflow-x-auto">

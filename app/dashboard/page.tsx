@@ -18,14 +18,19 @@ function StatCard({
   value,
   icon: Icon,
   tone = 'default',
+  href,
+  hint,
 }: {
   label: string;
   value: string;
   icon: any;
   tone?: 'default' | 'warning';
+  /** Makes the whole card a link. */
+  href?: string;
+  hint?: string;
 }) {
-  return (
-    <div className="card min-w-0 p-4 sm:p-5">
+  const body = (
+    <>
       <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3">
         <span className="text-[11px] font-medium uppercase leading-tight tracking-wide text-muted sm:text-xs">{label}</span>
         <div
@@ -37,8 +42,21 @@ function StatCard({
         </div>
       </div>
       <div className="truncate text-lg font-semibold text-ink sm:text-2xl" title={value}>{value}</div>
-    </div>
+      {hint && <div className="mt-1 truncate text-xs font-medium text-brand-600 group-hover:text-brand-700">{hint}</div>}
+    </>
   );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="group card block min-w-0 p-4 transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent sm:p-5"
+      >
+        {body}
+      </Link>
+    );
+  }
+  return <div className="card min-w-0 p-4 sm:p-5">{body}</div>;
 }
 
 function mapProductToRemainingStock(p: Product) {
@@ -106,6 +124,8 @@ export default function DashboardPage() {
               value={formatNumber(data.lowStockCount, 0)}
               icon={AlertTriangle}
               tone={data.lowStockCount > 0 ? 'warning' : 'default'}
+              href="/inventory/stock-levels?view=reorder"
+              hint="View stock percentage →"
             />
             <StatCard label="Recent Movements" value={formatNumber(data.recentStockMovements.length, 0)} icon={Boxes} />
           </div>

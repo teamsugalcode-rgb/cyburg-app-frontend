@@ -11,6 +11,8 @@ import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { purchaseOrdersApi } from '@/lib/resources';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportPurchaseOrderPdf } from '@/lib/pdf-documents';
 
 const STATUS_COLORS: Record<string, string> = {
   DRAFT: 'bg-amber-100 text-amber-700',
@@ -130,6 +132,7 @@ export default function PurchaseOrderDetailPage() {
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <PdfButton onExport={() => exportPurchaseOrderPdf(po)} label="Download PDF" />
           {canMutate && (
             <>
               <Link href={`/purchasing/purchase-orders/${id}/edit`} className="btn-outline">
