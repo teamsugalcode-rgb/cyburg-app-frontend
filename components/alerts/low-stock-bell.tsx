@@ -47,7 +47,16 @@ export function LowStockBell() {
       </button>
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
-          <div className="border-b border-border px-3 py-2 text-sm font-semibold">Low stock</div>
+          <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+            <span className="text-sm font-semibold">Low stock</span>
+            <Link
+              href="/inventory/stock-levels?view=reorder"
+              onClick={() => setOpen(false)}
+              className="text-xs font-medium text-brand-600 hover:text-brand-700"
+            >
+              View stock percentage
+            </Link>
+          </div>
           {alerts.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted">All products are above minimum stock.</p>
           ) : (

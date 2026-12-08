@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { usePagedQuery } from '@/hooks/use-pagination';
 import { salesApi } from '@/lib/resources';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { PdfButton } from '@/components/ui/pdf-button';
+import { exportSalesMonitoringPdf } from '@/lib/pdf-documents';
 
 const STATUS_COLORS: Record<string, string> = {
   COMPLETED: 'bg-emerald-100 text-emerald-700',
@@ -23,6 +26,7 @@ export default function SalesPage() {
   const { ready } = useRequireAuth();
   const router = useRouter();
   const qc = useQueryClient();
+  const [range, setRange] = useState<{ from?: string; to?: string }>({});
   const { rows: sales, isLoading, pagination } = usePagedQuery({
     queryKey: ['sales'],
     queryFn: salesApi.paged,
@@ -60,6 +64,42 @@ export default function SalesPage() {
           </div>
         }
       />
+
+      <div className="card mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-sm font-semibold">Sales Monitoring Summary</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            Daily totals, sales by customer, and every transaction. Leave the dates empty for all sales.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="label">From</label>
+            <input
+              type="date"
+              className="input"
+              value={range.from ?? ''}
+              max={range.to || undefined}
+              onChange={(e) => setRange((r) => ({ ...r, from: e.target.value || undefined }))}
+            />
+          </div>
+          <div>
+            <label className="label">To</label>
+            <input
+              type="date"
+              className="input"
+              value={range.to ?? ''}
+              min={range.from || undefined}
+              onChange={(e) => setRange((r) => ({ ...r, to: e.target.value || undefined }))}
+            />
+          </div>
+          <PdfButton
+            label="Sales summary PDF"
+            disabled={pagination.total === 0}
+            onExport={async () => exportSalesMonitoringPdf(await salesApi.list(), range)}
+          />
+        </div>
+      </div>
 
       <div className="card overflow-x-auto">
         <table className="table-shell">
