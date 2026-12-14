@@ -2,7 +2,7 @@ import { api } from './api-client';
 import type {
   Product, Supplier, PurchaseOrder, Sale, Expense, StockMovement, DashboardSummary, Role, User, ProductUnit, ProductUnitConversion,
   Permission, ExpenseCategory, ExpensePaymentMethod, NamedCatalog, Customer, Quotation, LowStockAlert, ProductSerial,
-  DeliveryReceipt, DeliverableSale, DeliverySummary, ProductsReport, CustomersReport, PageQuery, Paginated,
+  DeliveryReceipt, DeliverableSale, DeliverySummary, ProductsReport, CustomersReport, ProfitReport, PageQuery, Paginated,
 } from '@/types';
 
 // ---------- Auth ----------
@@ -247,6 +247,8 @@ export const reportsApi = {
   movements: (productId?: string) => api.get('/reports/movements', { params: { productId } }).then((r) => r.data),
   products: (): Promise<ProductsReport> => api.get('/reports/products').then((r) => r.data),
   customers: (): Promise<CustomersReport> => api.get('/reports/customers').then((r) => r.data),
+  profit: (from?: string, to?: string): Promise<ProfitReport> =>
+    api.get('/reports/profit', { params: { from, to } }).then((r) => r.data),
 };
 
 // ---------- Users & Roles ----------

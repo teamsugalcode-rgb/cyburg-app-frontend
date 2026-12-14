@@ -401,6 +401,43 @@ export interface CustomersReport {
   customers: CustomerReportRow[];
 }
 
+export interface ProfitTrendPoint {
+  period: string; // YYYY-MM-DD or YYYY-MM, per ProfitReport.granularity
+  revenue: number;
+  cogs: number;
+  expenses: number;
+  grossProfit: number;
+  netProfit: number;
+}
+
+export interface ProfitReport {
+  from: string | null;
+  to: string | null;
+  granularity: 'day' | 'month';
+  totals: {
+    revenue: number;
+    cogs: number;
+    grossProfit: number;
+    grossMargin: number | null;
+    expenses: number;
+    netProfit: number;
+    netMargin: number | null;
+    salesCount: number;
+    estimatedLines: number;
+  };
+  trend: ProfitTrendPoint[];
+  byProduct: {
+    productId: string;
+    sku: string;
+    name: string;
+    revenue: number;
+    cogs: number;
+    grossProfit: number;
+    margin: number | null;
+  }[];
+  byExpenseCategory: Record<string, number>;
+}
+
 // ---------- Pagination ----------
 export interface PageQuery {
   page: number;

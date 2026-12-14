@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Boxes, PackageSearch, Store, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Boxes, PackageSearch, PiggyBank, Store, TrendingUp } from 'lucide-react';
+import { formatPercent, presetRange } from '@/components/reports/profit-report';
 import { AppShell } from '@/components/layout/app-shell';
 import { AuthLoadingShell, LoadingPanel } from '@/components/ui/loading-panel';
 import { Pagination } from '@/components/ui/pagination';
 import { RefreshButton } from '@/components/ui/refresh-button';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { useClientPagination } from '@/hooks/use-pagination';
-import { dashboardApi, productsApi } from '@/lib/resources';
+import { dashboardApi, productsApi, reportsApi } from '@/lib/resources';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/utils';
 import type { Product } from '@/types';
 
@@ -20,11 +21,13 @@ function StatCard({
   tone = 'default',
   href,
   hint,
+  className = '',
 }: {
   label: string;
   value: string;
   icon: any;
-  tone?: 'default' | 'warning';
+  tone?: 'default' | 'warning' | 'danger';
+  className?: string;
   /** Makes the whole card a link. */
   href?: string;
   hint?: string;
@@ -35,13 +38,22 @@ function StatCard({
         <span className="text-[11px] font-medium uppercase leading-tight tracking-wide text-muted sm:text-xs">{label}</span>
         <div
           className={`h-9 w-9 shrink-0 rounded-full flex items-center justify-center sm:h-10 sm:w-10 ${
-            tone === 'warning' ? 'bg-accent-soft text-amber-600' : 'border border-border text-ink'
+            tone === 'warning'
+              ? 'bg-accent-soft text-amber-600'
+              : tone === 'danger'
+                ? 'bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400'
+                : 'border border-border text-ink'
           }`}
         >
           <Icon size={16} />
         </div>
       </div>
-      <div className="truncate text-lg font-semibold text-ink sm:text-2xl" title={value}>{value}</div>
+      <div
+        className={`truncate text-lg font-semibold sm:text-2xl ${tone === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}
+        title={value}
+      >
+        {value}
+      </div>
       {hint && <div className="mt-1 truncate text-xs font-medium text-brand-600 group-hover:text-brand-700">{hint}</div>}
     </>
   );
@@ -50,13 +62,13 @@ function StatCard({
     return (
       <Link
         href={href}
-        className="group card block min-w-0 p-4 transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent sm:p-5"
+        className={`group card block min-w-0 p-4 transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent sm:p-5 ${className}`}
       >
         {body}
       </Link>
     );
   }
-  return <div className="card min-w-0 p-4 sm:p-5">{body}</div>;
+  return <div className={`card min-w-0 p-4 sm:p-5 ${className}`}>{body}</div>;
 }
 
 function mapProductToRemainingStock(p: Product) {
@@ -73,11 +85,21 @@ function mapProductToRemainingStock(p: Product) {
 }
 
 export default function DashboardPage() {
-  const { ready } = useRequireAuth();
+  const { ready, hasPermission } = useRequireAuth();
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-summary'],
     queryFn: dashboardApi.summary,
     enabled: ready,
+  });
+
+  // Net profit for this month; only fetched (and shown) for users who can view reports.
+  const canViewReports = ready && hasPermission('reports.view');
+  const month = presetRange('this-month');
+  const { data: profit } = useQuery({
+    queryKey: ['report-profit', month],
+    queryFn: () => reportsApi.profit(month.from, month.to),
+    enabled: canViewReports,
+    retry: false,
   });
 
   const needsProductsFallback = Boolean(data) && !data?.productsRemainingStock;
@@ -116,7 +138,18 @@ export default function DashboardPage() {
         <LoadingPanel />
       ) : (
         <>
-          <div className="mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 lg:grid-cols-4">
+          <div className={`mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 ${canViewReports ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
+            {canViewReports && (
+              <StatCard
+                className="col-span-2 lg:col-span-1"
+                label="Net Profit (This Month)"
+                value={profit ? formatCurrency(profit.totals.netProfit) : '—'}
+                icon={PiggyBank}
+                tone={profit && profit.totals.netProfit < 0 ? 'danger' : 'default'}
+                href="/reports"
+                hint={profit ? `${formatPercent(profit.totals.netMargin)} of revenue · View report →` : 'View report →'}
+              />
+            )}
             <StatCard label="Total Products" value={formatNumber(data.totalProducts, 0)} icon={PackageSearch} />
             <StatCard label="Current Stock Value" value={formatCurrency(data.currentStockValue)} icon={TrendingUp} />
             <StatCard
