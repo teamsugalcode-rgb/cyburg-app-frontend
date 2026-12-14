@@ -12,12 +12,14 @@ import { useClientPagination } from '@/hooks/use-pagination';
 import { reportsApi } from '@/lib/resources';
 import { exportReportPdf, fileStamp, pdfDate, pdfMoney, pdfNumber, type PdfTableSection } from '@/lib/pdf';
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils';
-import type { CustomersReport, ProductsReport } from '@/types';
+import { ProfitPresetBar, ProfitReportView, formatPercent, formatPeriod, presetRange } from '@/components/reports/profit-report';
+import type { CustomersReport, ProductsReport, ProfitReport } from '@/types';
 
-type TabKey = 'products' | 'customers' | 'stock-valuation' | 'sales' | 'purchases' | 'expenses';
+type TabKey = 'profit' | 'products' | 'customers' | 'stock-valuation' | 'sales' | 'purchases' | 'expenses';
 type Range = { from?: string; to?: string };
 
 const TABS: Array<{ key: TabKey; label: string; dated?: boolean }> = [
+  { key: 'profit', label: 'Profit', dated: true },
   { key: 'products', label: 'Products' },
   { key: 'customers', label: 'Customers' },
   { key: 'stock-valuation', label: 'Stock Valuation' },
@@ -44,6 +46,8 @@ const toEnd = (to?: string) => (to ? `${to}T23:59:59.999` : undefined);
 
 function reportQuery(key: TabKey, range: Range) {
   switch (key) {
+    case 'profit':
+      return { queryKey: ['report-profit', range], queryFn: () => reportsApi.profit(range.from, range.to) };
     case 'products':
       return { queryKey: ['report-products'], queryFn: reportsApi.products };
     case 'customers':
@@ -64,7 +68,63 @@ function rangeLabel(range: Range) {
   return `${range.from ? pdfDate(range.from) : 'Start'} to ${range.to ? pdfDate(range.to) : 'today'}`;
 }
 
-function toPdfSection(key: TabKey, data: any, range: Range): PdfTableSection {
+function profitPdfSections(d: ProfitReport, range: Range): PdfTableSection[] {
+  const t = d.totals;
+  return [
+    {
+      heading: 'Profit Report',
+      description: `Revenue - cost of goods sold - expenses | ${rangeLabel(range)}${
+        t.estimatedLines > 0 ? ` | ${t.estimatedLines} older sale line(s) costed at current cost price` : ''
+      }`,
+      stats: [
+        { label: 'Revenue', value: pdfMoney(t.revenue) },
+        { label: 'Cost of goods sold', value: pdfMoney(t.cogs) },
+        { label: `Gross profit (${formatPercent(t.grossMargin)})`, value: pdfMoney(t.grossProfit) },
+        { label: 'Expenses', value: pdfMoney(t.expenses) },
+        { label: `Net profit (${formatPercent(t.netMargin)})`, value: pdfMoney(t.netProfit) },
+      ],
+      columns: [
+        { header: d.granularity === 'day' ? 'Day' : 'Month' },
+        { header: 'Revenue', align: 'right', width: 32 },
+        { header: 'Cost of goods', align: 'right', width: 32 },
+        { header: 'Gross profit', align: 'right', width: 32 },
+        { header: 'Expenses', align: 'right', width: 32 },
+        { header: 'Net profit', align: 'right', width: 32 },
+      ],
+      rows: d.trend.map((p) => [
+        formatPeriod(p.period, d.granularity),
+        pdfMoney(p.revenue),
+        pdfMoney(p.cogs),
+        pdfMoney(p.grossProfit),
+        pdfMoney(p.expenses),
+        pdfMoney(p.netProfit),
+      ]),
+      foot: ['Total', pdfMoney(t.revenue), pdfMoney(t.cogs), pdfMoney(t.grossProfit), pdfMoney(t.expenses), pdfMoney(t.netProfit)],
+      emptyText: 'No sales or expenses in this period.',
+    },
+    {
+      heading: 'Gross Profit by Product',
+      description: 'Revenue minus the cost of the items sold. Expenses are not split by product.',
+      columns: [
+        { header: 'SKU', width: 30 },
+        { header: 'Product' },
+        { header: 'Revenue', align: 'right', width: 32 },
+        { header: 'Cost of goods', align: 'right', width: 32 },
+        { header: 'Gross profit', align: 'right', width: 32 },
+        { header: 'Margin', align: 'right', width: 20 },
+      ],
+      rows: d.byProduct.map((r) => [r.sku, r.name, pdfMoney(r.revenue), pdfMoney(r.cogs), pdfMoney(r.grossProfit), formatPercent(r.margin)]),
+      foot: ['', 'Total', pdfMoney(t.revenue), pdfMoney(t.cogs), pdfMoney(t.grossProfit), formatPercent(t.grossMargin)],
+      emptyText: 'No sales in this period.',
+    },
+  ];
+}
+
+function toPdfSections(key: TabKey, data: any, range: Range): PdfTableSection[] {
+  return key === 'profit' ? profitPdfSections(data as ProfitReport, range) : [toPdfSection(key, data, range)];
+}
+
+function toPdfSection(key: Exclude<TabKey, 'profit'>, data: any, range: Range): PdfTableSection {
   switch (key) {
     case 'products': {
       const d = data as ProductsReport;
@@ -234,8 +294,13 @@ function toPdfSection(key: TabKey, data: any, range: Range): PdfTableSection {
 export default function ReportsPage() {
   const { ready } = useRequireAuth('reports.view');
   const qc = useQueryClient();
-  const [tab, setTab] = useState<TabKey>('products');
-  const [range, setRange] = useState<Range>({});
+  const [tab, setTab] = useState<TabKey>('profit');
+  // Profit keeps its own range (defaulting to this month); the other dated tabs share one.
+  const [sharedRange, setSharedRange] = useState<Range>({});
+  const [profitRange, setProfitRange] = useState<Range>(() => presetRange('this-month'));
+  const rangeFor = (key: TabKey) => (key === 'profit' ? profitRange : sharedRange);
+  const range = rangeFor(tab);
+  const setRange = tab === 'profit' ? setProfitRange : setSharedRange;
   const current = TABS.find((t) => t.key === tab)!;
 
   if (!ready) {
@@ -249,19 +314,19 @@ export default function ReportsPage() {
       subtitle: current.dated ? rangeLabel(range) : undefined,
       filename: `${tab}-report-${fileStamp()}`,
       orientation: tab === 'products' || tab === 'customers' ? 'landscape' : 'portrait',
-      sections: [toPdfSection(tab, data, range)],
+      sections: toPdfSections(tab, data, range),
     });
   };
 
   const exportAll = async () => {
-    const all = await Promise.all(TABS.map((t) => qc.fetchQuery(reportQuery(t.key, range) as any)));
+    const all = await Promise.all(TABS.map((t) => qc.fetchQuery(reportQuery(t.key, rangeFor(t.key)) as any)));
     await exportReportPdf({
       title: 'Business Reports',
-      subtitle: `Dated reports: ${rangeLabel(range)}`,
+      subtitle: `Profit: ${rangeLabel(profitRange)} | Other dated reports: ${rangeLabel(sharedRange)}`,
       filename: `all-reports-${fileStamp()}`,
       orientation: 'landscape',
       pageBreakBetweenSections: true,
-      sections: TABS.map((t, i) => toPdfSection(t.key, all[i], range)),
+      sections: TABS.flatMap((t, i) => toPdfSections(t.key, all[i], rangeFor(t.key))),
     });
   };
 
@@ -269,7 +334,7 @@ export default function ReportsPage() {
     <AppShell>
       <PageHeader
         title="Reports"
-        description="Products, customers, stock valuation, sales, purchasing, and expense summaries."
+        description="Profit, products, customers, stock valuation, sales, purchasing, and expense summaries."
         refresh
         action={
           <div className="flex flex-wrap gap-2">
@@ -313,6 +378,7 @@ export default function ReportsPage() {
         )}
       </div>
 
+      {tab === 'profit' && <ProfitTab range={range} setRange={setRange} />}
       {tab === 'products' && <ProductsReportView />}
       {tab === 'customers' && <CustomersReportView />}
       {tab === 'stock-valuation' && <StockValuationReport />}
@@ -328,6 +394,24 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
     <div className="card p-5">
       <div className="mb-1 text-xs uppercase tracking-wide text-muted">{label}</div>
       <div className="text-xl font-semibold">{value}</div>
+    </div>
+  );
+}
+
+function ProfitTab({ range, setRange }: { range: Range; setRange: (r: Range) => void }) {
+  const invalid = !!range.from && !!range.to && range.from > range.to;
+  const { data, isLoading, isError } = useQuery({
+    ...(reportQuery('profit', range) as { queryKey: unknown[]; queryFn: () => Promise<ProfitReport> }),
+    enabled: !invalid,
+  });
+  return (
+    <div>
+      <ProfitPresetBar range={range} onChange={setRange} />
+      {invalid ? (
+        <div className="card p-5 text-sm text-muted">The start date must be on or before the end date.</div>
+      ) : (
+        <ProfitReportView data={data} isLoading={isLoading} isError={isError} />
+      )}
     </div>
   );
 }
